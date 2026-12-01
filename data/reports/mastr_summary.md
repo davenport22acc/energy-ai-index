@@ -1,4 +1,4 @@
-# MaStR DE, Stand 2026-11-19
+# MaStR DE, Stand 2026-12-01
 
 Einheiten Wind, PV und Speicher ab 1 MW. Quelle: Marktstammdatenregister, Datenlizenz Deutschland 2.0.
 
@@ -6,37 +6,37 @@ Einheiten Wind, PV und Speicher ab 1 MW. Quelle: Marktstammdatenregister, Datenl
 
 | technology   | status                    |   units |    mw |
 |:-------------|:--------------------------|--------:|------:|
-| solar        | In Betrieb                |    8446 | 39614 |
-| solar        | In Planung                |     790 |  7428 |
-| solar        | Endgültig stillgelegt     |      20 |    84 |
-| solar        | Vorübergehend stillgelegt |       6 |     9 |
-| storage      | In Betrieb                |     680 | 14498 |
-| storage      | In Planung                |     737 | 12987 |
+| solar        | In Betrieb                |    8481 | 39829 |
+| solar        | In Planung                |     793 |  7466 |
+| solar        | Endgültig stillgelegt     |      19 |    80 |
+| solar        | Vorübergehend stillgelegt |       7 |    11 |
+| storage      | In Betrieb                |     691 | 14691 |
+| storage      | In Planung                |     749 | 12964 |
 | storage      | Endgültig stillgelegt     |      11 |   134 |
 | storage      | Vorübergehend stillgelegt |      10 |    17 |
-| wind         | In Betrieb                |   26634 | 80969 |
-| wind         | In Planung                |    8696 | 55249 |
-| wind         | Endgültig stillgelegt     |    1919 |  3122 |
+| wind         | In Betrieb                |   26689 | 81369 |
+| wind         | In Planung                |    8668 | 55044 |
+| wind         | Endgültig stillgelegt     |    1920 |  3123 |
 | wind         | Vorübergehend stillgelegt |      18 |    29 |
 
 ## Pipeline (nicht in Betrieb) nach Bundesland, MW
 
 | state                           |   solar |   storage |   wind |
 |:--------------------------------|--------:|----------:|-------:|
-| Nordrhein-Westfalen             |     380 |      1559 |  13722 |
-| Niedersachsen                   |     603 |       561 |  12540 |
-| Brandenburg                     |    1245 |      2594 |   6109 |
-| Bayern                          |    2031 |      1876 |   2810 |
-| Mecklenburg-Vorpommern          |     994 |       716 |   3689 |
-| Schleswig-Holstein              |     369 |       500 |   3766 |
-| Sachsen                         |     153 |      2969 |   1159 |
-| Sachsen-Anhalt                  |     595 |       638 |   3014 |
-| Rheinland-Pfalz                 |     272 |       592 |   3319 |
-| Hessen                          |     179 |       137 |   2993 |
-| Baden-Württemberg               |     369 |       706 |   1921 |
-| Thüringen                       |     255 |       175 |   1665 |
-| Ausschließliche Wirtschaftszone |       0 |         0 |   1320 |
-| Saarland                        |      46 |        35 |    329 |
+| Nordrhein-Westfalen             |     410 |      1452 |  13689 |
+| Niedersachsen                   |     628 |       575 |  12498 |
+| Brandenburg                     |    1201 |      2616 |   6107 |
+| Bayern                          |    2011 |      1874 |   2781 |
+| Mecklenburg-Vorpommern          |     994 |       711 |   3657 |
+| Schleswig-Holstein              |     358 |       485 |   3781 |
+| Sachsen                         |     164 |      2969 |   1134 |
+| Sachsen-Anhalt                  |     591 |       641 |   3032 |
+| Rheinland-Pfalz                 |     295 |       597 |   3362 |
+| Hessen                          |     211 |       176 |   2970 |
+| Baden-Württemberg               |     364 |       730 |   1921 |
+| Thüringen                       |     255 |       175 |   1653 |
+| Ausschließliche Wirtschaftszone |       0 |         0 |   1245 |
+| Saarland                        |      46 |        35 |    323 |
 | Bremen                          |       0 |        65 |     32 |
 | Berlin                          |      23 |        10 |      0 |
 | Hamburg                         |       8 |         5 |     12 |
