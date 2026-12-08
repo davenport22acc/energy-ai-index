@@ -13,11 +13,11 @@
 
 | | Databricks | Fabric | Local / CI |
 | --- | --- | --- | --- |
-| Tables | `workspace.epr.<table>` (Unity Catalog) | default lakehouse | `lake/Tables/<table>` |
-| Files | volume `/Volumes/workspace/epr/files` | `/lakehouse/default/Files` | `lake/Files` |
+| Tables | `<catalog>.epr.<table>` (Unity Catalog, default catalog of the workspace) | default lakehouse | `lake/Tables/<table>` |
+| Files | volume `/Volumes/<catalog>/epr/files` | `/lakehouse/default/Files` | `lake/Files` |
 | Parameters | widgets, job `base_parameters` | parameters cell, pipeline parameters | `--param` |
 
-Change `CATALOG` / `SCHEMA` in the shared setup block if your workspace uses another catalog (then run `build_fabric.py`).
+`CATALOG` empty means the workspace default catalog (Azure: usually named like the workspace, e.g. `dbw_databricks_sbx_swc`; Free Edition: `workspace`). To use another catalog, set `CATALOG` in the shared setup block of all three notebooks and run `build_fabric.py`.
 
 ## Databricks: first run
 
@@ -25,12 +25,12 @@ Change `CATALOG` / `SCHEMA` in the shared setup block if your workspace uses ano
 2. Open `notebooks/01_bronze_mastr`, attach serverless compute, set the widget `MAX_FILES_PER_TABLE` to `2`, Run all.
    The first cell installs `lxml`. Schema `epr` and volume `files` are created automatically.
 3. Run `02_silver_units`, then `03_gold_pipeline`.
-4. Catalog Explorer > `workspace` > `epr`: look at the tables, their history and lineage.
+4. Catalog Explorer > your catalog (printed by the setup cell) > `epr`: look at the tables, their history and lineage.
 5. Full run: widget `MAX_FILES_PER_TABLE` = `0`.
 
 If the download fails with a network error, the workspace blocks outbound internet (Free Edition allows only some domains).
 Then upload the export zip into the volume (Catalog Explorer > volume `files` > Upload) and set the widget `MASTR_ZIP` to
-`/Volumes/workspace/epr/files/<file>.zip`.
+`/Volumes/<catalog>/epr/files/<file>.zip`.
 
 ## Databricks: monthly job
 
