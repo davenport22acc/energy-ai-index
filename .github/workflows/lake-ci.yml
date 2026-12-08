@@ -1,13 +1,13 @@
 name: lake-ci
 
-# Runs the three Fabric notebooks end to end on a tiny fixture (two months),
-# with the same Spark and Delta versions as Fabric Runtime 1.3.
+# Runs the three notebooks (Databricks source, Fabric generated from it) end to end on a tiny fixture (two months),
+# with Spark 3.5 / Delta 3.2 (Fabric Runtime 1.3, Databricks Runtime 15.4 LTS).
 on:
   pull_request:
-    paths: ["fabric/**", "scripts/run_notebook.py", "tests/**", ".github/workflows/lake-ci.yml"]
+    paths: ["notebooks/**", "fabric/**", "scripts/**", "tests/**", ".github/workflows/lake-ci.yml"]
   push:
     branches: [main]
-    paths: ["fabric/**", "scripts/run_notebook.py", "tests/**", ".github/workflows/lake-ci.yml"]
+    paths: ["notebooks/**", "fabric/**", "scripts/**", "tests/**", ".github/workflows/lake-ci.yml"]
   workflow_dispatch:
 
 jobs:
@@ -27,24 +27,26 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install "pyspark==3.5.3" "delta-spark==3.2.1" lxml pyarrow requests
+      - name: Fabric notebooks generated from notebooks/ (Databricks source)
+        run: python scripts/build_fabric.py --check
       - name: Shared setup cell identical in all notebooks
         run: python tests/check_setup_cells.py
       - name: Build fixtures
         run: python tests/make_mastr_fixture.py fixtures
       - name: Month 1
         run: |
-          python scripts/run_notebook.py fabric/01_bronze_mastr.Notebook --param MASTR_ZIP=fixtures/Gesamtdatenexport_20261101.zip --param LOAD_DATE='"20261101"'
-          python scripts/run_notebook.py fabric/02_silver_units.Notebook --param LOAD_DATE='"20261101"'
-          python scripts/run_notebook.py fabric/03_gold_pipeline.Notebook
+          python scripts/run_notebook.py notebooks/01_bronze_mastr.py --param MASTR_ZIP=fixtures/Gesamtdatenexport_20261101.zip --param LOAD_DATE='"20261101"'
+          python scripts/run_notebook.py notebooks/02_silver_units.py --param LOAD_DATE='"20261101"'
+          python scripts/run_notebook.py notebooks/03_gold_pipeline.py
       - name: Month 2
         run: |
-          python scripts/run_notebook.py fabric/01_bronze_mastr.Notebook --param MASTR_ZIP=fixtures/Gesamtdatenexport_20261201.zip --param LOAD_DATE='"20261201"'
-          python scripts/run_notebook.py fabric/02_silver_units.Notebook --param LOAD_DATE='"20261201"'
-          python scripts/run_notebook.py fabric/03_gold_pipeline.Notebook
+          python scripts/run_notebook.py notebooks/01_bronze_mastr.py --param MASTR_ZIP=fixtures/Gesamtdatenexport_20261201.zip --param LOAD_DATE='"20261201"'
+          python scripts/run_notebook.py notebooks/02_silver_units.py --param LOAD_DATE='"20261201"'
+          python scripts/run_notebook.py notebooks/03_gold_pipeline.py
       - name: Rerun month 2 (idempotent)
         run: |
-          python scripts/run_notebook.py fabric/01_bronze_mastr.Notebook --param MASTR_ZIP=fixtures/Gesamtdatenexport_20261201.zip --param LOAD_DATE='"20261201"'
-          python scripts/run_notebook.py fabric/02_silver_units.Notebook --param LOAD_DATE='"20261201"'
-          python scripts/run_notebook.py fabric/03_gold_pipeline.Notebook
+          python scripts/run_notebook.py notebooks/01_bronze_mastr.py --param MASTR_ZIP=fixtures/Gesamtdatenexport_20261201.zip --param LOAD_DATE='"20261201"'
+          python scripts/run_notebook.py notebooks/02_silver_units.py --param LOAD_DATE='"20261201"'
+          python scripts/run_notebook.py notebooks/03_gold_pipeline.py
       - name: Check lake
         run: python tests/check_lake.py

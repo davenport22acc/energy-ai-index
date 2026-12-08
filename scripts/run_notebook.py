@@ -1,7 +1,9 @@
-"""Run a Fabric notebook (notebook-content.py) outside Fabric, papermill style.
+"""Run a notebook outside Fabric or Databricks, papermill style.
+
+Reads Databricks source notebooks (notebooks/*.py) and Fabric notebooks (fabric/*.Notebook).
 
 Usage:
-  python scripts/run_notebook.py fabric/01_bronze_mastr.Notebook --param LOAD_DATE=20261101 --param MAX_FILES_PER_TABLE=1
+  python scripts/run_notebook.py notebooks/01_bronze_mastr.py --param LOAD_DATE='"20261101"' --param MAX_FILES_PER_TABLE=1
 
 Executes code cells in order in one namespace. --param values are applied right after the
 PARAMETERS cell (values are parsed as JSON when possible, else kept as string).
@@ -18,7 +20,25 @@ from pathlib import Path
 MARKER = re.compile(r"^# (CELL|PARAMETERS CELL|MARKDOWN|METADATA) \*+\s*$")
 
 
+def databricks_cells(text: str) -> list[tuple[str, str]]:
+    out = []
+    for raw in text.split("# COMMAND ----------"):
+        cell = raw.strip("\n")
+        first = cell.split("\n", 1)[0].strip()
+        if not cell.strip() or first == "# Databricks notebook source" and "\n" not in cell:
+            continue
+        if first == "# Databricks notebook source":
+            cell = cell.split("\n", 1)[1]
+            first = cell.split("\n", 1)[0].strip()
+        if first.startswith("# MAGIC"):
+            continue  # markdown and magics (%pip) only matter on the platform
+        out.append(("PARAMETERS CELL" if first == "# PARAMETERS" else "CELL", cell))
+    return out
+
+
 def cells(text: str) -> list[tuple[str, str]]:
+    if "# COMMAND ----------" in text:
+        return databricks_cells(text)
     out, kind, buf = [], None, []
     for line in text.splitlines():
         m = MARKER.match(line)
