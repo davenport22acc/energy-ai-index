@@ -2,6 +2,8 @@
 
 Three notebooks, one lakehouse, Git-synced from this folder.
 
+**Generated, do not edit here.** Source: `notebooks/*.py` (Databricks format), then `python scripts/build_fabric.py`. Edits made in Fabric must be copied back into `notebooks/`.
+
 | Notebook | Layer | Writes |
 | --- | --- | --- |
 | `01_bronze_mastr` | Bronze | `bronze_mastr_<table>`: MaStR XML 1:1, all strings, partition `load_date` |

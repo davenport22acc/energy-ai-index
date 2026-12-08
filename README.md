@@ -1,6 +1,6 @@
 # Energy Pipeline Radar (accilium)
 
-Public website showing which wind, PV and storage projects are being developed in Austria, Germany and Italy, who develops them, when they are likely to connect, and where battery storage pays off. Built on Microsoft Fabric as a learning project (data engineering, data science, agentic coding).
+Public website showing which wind, PV and storage projects are being developed in Austria, Germany and Italy, who develops them, when they are likely to connect, and where battery storage pays off. Built as a learning project (data engineering, data science, agentic coding) on Databricks and Microsoft Fabric: one notebook source in `notebooks/`, Fabric version generated into `fabric/`. Start with `notebooks/README.md`.
 
 Plan: Claude Doc "Energy Pipeline Radar: Plan".
 

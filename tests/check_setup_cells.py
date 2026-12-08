@@ -4,10 +4,10 @@ import sys
 from pathlib import Path
 
 blocks = {}
-for nb in sorted(Path("fabric").glob("*.Notebook/notebook-content.py")):
+for nb in sorted(list(Path("notebooks").glob("*.py")) + list(Path("fabric").glob("*.Notebook/notebook-content.py"))):
     text = nb.read_text(encoding="utf-8")
     m = re.search(r"# --- shared setup.*?# --- end shared setup ---", text, re.S)
-    blocks[nb.parent.name] = m.group(0) if m else None
+    blocks[str(nb)] = m.group(0) if m else None
 
 missing = [k for k, v in blocks.items() if v is None]
 distinct = {v for v in blocks.values() if v}
