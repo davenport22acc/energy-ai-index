@@ -24,8 +24,9 @@ from datetime import datetime, timezone
 from pyspark.sql import functions as F
 from pyspark.sql.window import Window
 
-# Where the data lives in Databricks (Unity Catalog). Free Edition: catalog "workspace".
-CATALOG = "workspace"
+# Where the data lives in Databricks (Unity Catalog).
+# CATALOG empty = the workspace default catalog (Azure: usually named like the workspace, Free Edition: "workspace").
+CATALOG = ""
 SCHEMA = "epr"
 
 IN_FABRIC = os.path.exists("/lakehouse/default")
@@ -54,6 +55,12 @@ if IN_FABRIC:
     FILES = "/lakehouse/default/Files"  # local file API path of the default lakehouse
     SPARK_FILES = "Files"                # same folder for Spark
 elif IN_DATABRICKS:
+    CATALOG = CATALOG or spark.sql("SELECT current_catalog()").first()[0]
+    if CATALOG in ("hive_metastore", "spark_catalog"):
+        raise RuntimeError(
+            "Default catalog is the legacy Hive metastore. Set CATALOG in the setup cell to a Unity Catalog "
+            "catalog you can write to (Catalog Explorer shows them)."
+        )
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOG}.{SCHEMA}")
     spark.sql(f"CREATE VOLUME IF NOT EXISTS {CATALOG}.{SCHEMA}.files")
     FILES = SPARK_FILES = f"/Volumes/{CATALOG}/{SCHEMA}/files"  # Unity Catalog volume
@@ -62,7 +69,7 @@ else:
     FILES = SPARK_FILES = f"{_root}/Files"
     os.makedirs(FILES, exist_ok=True)
 
-print("platform:", PLATFORM, "| files:", FILES)
+print("platform:", PLATFORM, "| catalog:", CATALOG or "-", "| files:", FILES)
 
 
 def _name(name):
