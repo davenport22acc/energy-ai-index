@@ -197,7 +197,7 @@ else:
         days = [datetime.strptime(LOAD_DATE, "%Y%m%d")]
     else:
         days = [datetime.now(timezone.utc) - timedelta(days=d) for d in range(3)]
-    zip_path = None
+    zip_path, network_errors, http_answers = None, [], 0
     for day in days:
         for stamp, url in candidate_urls(day):
             target = f"{raw_dir}/Gesamtdatenexport_{stamp}.zip"
@@ -207,8 +207,10 @@ else:
             try:
                 probe = requests.get(url, stream=True, headers=UA, timeout=60)
                 probe.close()
-            except requests.RequestException:
+            except requests.RequestException as exc:
+                network_errors.append(f"{type(exc).__name__}: {exc}")
                 continue
+            http_answers += 1
             if probe.status_code == 200:
                 print("Downloading", url)
                 download(url, target)
@@ -216,8 +218,14 @@ else:
                 break
         if zip_path:
             break
+    if not zip_path and network_errors and not http_answers:
+        raise RuntimeError(
+            "No internet access to download.marktstammdatenregister.de from this compute. "
+            "Upload the export zip to the files volume and set MASTR_ZIP to its path. "
+            f"First error: {network_errors[0]}"
+        )
     if not zip_path:
-        raise RuntimeError("No MaStR export found for the last days")
+        raise RuntimeError("The server answered, but no MaStR export was found for the last 3 days")
 
 print("Export:", zip_path, "| load_date:", LOAD_DATE)
 
