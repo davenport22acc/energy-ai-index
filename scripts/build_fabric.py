@@ -90,6 +90,8 @@ def main() -> int:
     stale = []
     for src in sorted(SRC.glob("*.py")):
         name = src.stem
+        if name.startswith("00_"):  # Databricks-only orchestrator
+            continue
         folder = OUT / f"{name}.Notebook"
         targets = {
             folder / "notebook-content.py": fabric(parse(src.read_text(encoding="utf-8"))),

@@ -5,6 +5,8 @@ from pathlib import Path
 
 blocks = {}
 for nb in sorted(list(Path("notebooks").glob("*.py")) + list(Path("fabric").glob("*.Notebook/notebook-content.py"))):
+    if nb.name.startswith("00_"):  # Databricks-only orchestrator, no setup block
+        continue
     text = nb.read_text(encoding="utf-8")
     m = re.search(r"# --- shared setup.*?# --- end shared setup ---", text, re.S)
     blocks[str(nb)] = m.group(0) if m else None

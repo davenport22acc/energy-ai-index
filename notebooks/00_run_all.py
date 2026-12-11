@@ -1,0 +1,63 @@
+# Databricks notebook source
+# MAGIC %md
+# MAGIC # 00 Run all: every notebook in order, all countries up to gold
+# MAGIC
+# MAGIC One click: **Run all**. Runs 01 to 07 one after the other and stops at the first error.
+# MAGIC
+# MAGIC - DE: 01 Bronze, 02 Silver, 03 Gold (MaStR, full data)
+# MAGIC - IT: 04 Bronze (Terna)
+# MAGIC - AT: 05 Bronze (UVP database)
+# MAGIC - AT and IT: 06 Silver
+# MAGIC - all three countries: 07 Gold
+# MAGIC
+# MAGIC If a MaStR export zip already sits in the files volume, the newest one is reused, so the one-hour download is skipped.
+# MAGIC Databricks only. In Fabric, run the notebooks one by one.
+
+# COMMAND ----------
+
+# PARAMETERS
+SKIP_DE = False   # True = skip 01 to 03 (MaStR already loaded in full)
+
+# COMMAND ----------
+
+import glob
+import os
+import re
+import time
+
+catalog = spark.sql("SELECT current_catalog()").first()[0]  # noqa: F821
+raw_dir = f"/Volumes/{catalog}/epr/files/raw/mastr"
+zips = sorted(glob.glob(f"{raw_dir}/Gesamtdatenexport_*.zip")) if os.path.isdir(raw_dir) else []
+dates = [re.search(r"_(\d{8})\.zip$", z).group(1) for z in zips if re.search(r"_(\d{8})\.zip$", z)]
+mastr_date = dates[-1] if dates else ""
+print("MaStR export in volume:", mastr_date or "none, 01 will download the newest one")
+
+steps = [
+    ("01_bronze_mastr", {"LOAD_DATE": mastr_date, "MAX_FILES_PER_TABLE": "0"}),
+    ("02_silver_units", {"LOAD_DATE": mastr_date}),
+    ("03_gold_pipeline", {}),
+    ("04_bronze_it_terna", {}),
+    ("05_bronze_at_uvp", {}),
+    ("06_silver_at_it", {}),
+    ("07_gold_countries", {}),
+]
+if SKIP_DE:
+    steps = steps[3:]
+
+for name, args in steps:
+    start = time.time()
+    print(f"Start {name} {args or ''}")
+    dbutils.notebook.run(f"./{name}", 0, args)  # noqa: F821 (0 = no timeout)
+    print(f"Done  {name} in {(time.time() - start) / 60:.1f} min")
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Result
+
+# COMMAND ----------
+
+display(spark.sql(  # noqa: F821
+    "SELECT country, stage, ROUND(SUM(mw)) AS mw, SUM(projects) AS projects "
+    "FROM epr.gold_pipeline_stages GROUP BY country, stage ORDER BY country, stage"
+))
