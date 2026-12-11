@@ -13,11 +13,29 @@ Plan: Claude Doc "Energy Pipeline Radar: Plan".
 
 | Source | Country | Status |
 | --- | --- | --- |
-| Marktstammdatenregister (open-mastr, DL-DE-BY-2.0) | DE | `src/epr/ingest/mastr.py`, weekly |
+| Marktstammdatenregister (DL-DE-BY-2.0) | DE | Medallion notebooks `notebooks/01` to `03`, monthly |
 | BNetzA auction results | DE | next |
 | Terna MACSE results | IT | next |
 | Free grid capacity per substation (quarterly PDFs) | AT | next |
 | ENTSO-E Transparency prices | AT, DE, IT | needs API token |
+
+## Roadmap (agreed 11 Dec 2026)
+
+1. **MaStR complete (DE).** Full run of notebooks 01 to 03 in Databricks, then the monthly job.
+2. **Other countries.** Check and add AT and IT sources for the pipeline radar.
+3. **Good and easy extra sources.**
+   - Natura 2000 (EEA): protected areas as no-go zones for wind and PV, AT, DE, IT.
+   - OpenStreetMap substations and lines (Geofabrik energy export, ODbL): distance to grid.
+   - GISCO / NUTS boundaries: one map level for all three countries on the website.
+   - GLEIF LEI and parent relationships: resolve project companies to developer groups (first AI block).
+   - Energy-Charts API: prices and spreads per country for module B.
+   - TED tenders: public PV, wind and storage tenders as early signals.
+4. **Later, the ambitious ones.**
+   - Copernicus Sentinel imagery: AI spots construction progress before the register does.
+   - GBIF species records: e.g. red kite sightings as a wind permit risk.
+   - PVGIS solar yield, geocoding (Photon, OpenPLZ), data.europa.eu search, Kohesio EU-funded projects.
+
+Source list for steps 3 and 4: Andreas Ostheimer, "45 data sources for Europe" (X, 11 Dec 2026). Every source gets its licence checked before it is built in.
 
 ## Run
 
