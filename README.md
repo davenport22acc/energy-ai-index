@@ -49,6 +49,7 @@ Steps 1 and 2 of the roadmap are built. Open items:
 - **DE:** BNetzA auction results as a stage between permitted and operating.
 - **IT:** MACSE storage auctions; Terna has no history, so keep the monthly snapshots.
 - **AT grid:** grid capacity PDFs of the DSOs (free capacity per substation).
+- **Structure:** split `06_silver_at_it` into one notebook per country (latest when a fourth country is added).
 - **Ops:** unpause the monthly Databricks job once a full run is confirmed.
 - Roadmap steps 3 and 4 above.
 
