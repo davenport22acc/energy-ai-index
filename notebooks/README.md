@@ -1,5 +1,7 @@
 # Notebooks: one source, Databricks and Fabric
 
+**Everything in one go (Databricks):** open `00_run_all` and click **Run all**. It runs 01 to 07 in order and reuses a MaStR zip that is already in the volume. Set `SKIP_DE = True` to run only AT and IT.
+
 `notebooks/*.py` is the source of truth, in Databricks source format. `fabric/` is generated from it
 (`python scripts/build_fabric.py`); CI fails if the two drift apart.
 
