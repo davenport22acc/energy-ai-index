@@ -1,4 +1,4 @@
-# Databricks Asset Bundle: the monthly MaStR medallion job (counterpart of the Fabric Data Pipeline).
+# Databricks Asset Bundle: the monthly medallion job (DE MaStR, IT Terna, AT UVP) (counterpart of the Fabric Data Pipeline).
 # Deploy:  databricks bundle deploy      Run once:  databricks bundle run mastr_medallion
 # No cluster is defined, so the job runs on serverless compute (the only option in Free Edition).
 bundle:
@@ -28,6 +28,24 @@ resources:
             - task_key: silver
           notebook_task:
             notebook_path: ./notebooks/03_gold_pipeline.py
+        - task_key: bronze_it
+          notebook_task:
+            notebook_path: ./notebooks/04_bronze_it_terna.py
+        - task_key: bronze_at
+          notebook_task:
+            notebook_path: ./notebooks/05_bronze_at_uvp.py
+        - task_key: silver_at_it
+          depends_on:
+            - task_key: bronze_it
+            - task_key: bronze_at
+          notebook_task:
+            notebook_path: ./notebooks/06_silver_at_it.py
+        - task_key: gold_countries
+          depends_on:
+            - task_key: gold
+            - task_key: silver_at_it
+          notebook_task:
+            notebook_path: ./notebooks/07_gold_countries.py
 
 targets:
   dev:

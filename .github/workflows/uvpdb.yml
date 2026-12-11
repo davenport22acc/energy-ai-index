@@ -1,0 +1,44 @@
+name: uvpdb
+
+# Monthly snapshot of the energy projects in the Austrian UVP database (Umweltbundesamt).
+# main or schedule: full run, JSON committed to data/raw/at_uvpdb/. Other branches: 5 projects as a test, artifact only.
+on:
+  schedule:
+    - cron: "17 3 1 * *"
+  push:
+    paths: ["scripts/scrape_uvpdb.py", ".github/workflows/uvpdb.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install playwright==1.47.0 && python -m playwright install --with-deps chromium
+      - name: Scrape
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            python scripts/scrape_uvpdb.py data/raw/at_uvpdb
+          else
+            python scripts/scrape_uvpdb.py out --max 5
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uvpdb-sample
+          path: out/
+      - name: Commit snapshot
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "uvpdb-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/raw/at_uvpdb
+          git commit -m "UVP database snapshot $(date -u +%Y-%m-%d)" || echo "nothing new"
+          git push

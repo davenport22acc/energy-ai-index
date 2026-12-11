@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "07_gold_countries",
+    "description": "07_gold_countries"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "14583b05-044e-40fd-acbc-a61b7387d0a9"
+  }
+}
