@@ -68,16 +68,17 @@ check("IT pumped storage", it.where("source_category = 'Pompaggio puro'").first(
 check("IT as-of date from the API", str(it.first()["as_of"]) == "2026-10-31")
 
 at = t("silver_at_projects")
-hoef = at.where("name = 'Windpark Höflein 2'").first()
-check("AT capacity 14,4 MW parsed", hoef["mw"] == 14.4 and hoef["technology"] == "wind" and hoef["stage"] == "permitting")
-check("AT kW converted", at.where("name = 'Windpark Sandl, Sandl'").first()["mw"] == 1.2)
-check("AT approved and dropped", at.where("name = 'Windpark Sandl, Sandl'").first()["stage"] == "permitted" and at.where("name = 'Windpark Zurück'").first()["stage"] == "dropped")
+dk = at.where("name = 'Windpark Dürnkrut IV'").first()
+check("AT total capacity read from summary (93,8 MW, not 5.6 per turbine)", dk["mw"] == 93.8 and dk["technology"] == "wind" and dk["stage"] == "permitted")
+check("AT old approval left out of the pipeline", at.where("name = 'Windpark Alt'").first()["stage"] == "approved_earlier")
 check("AT pumped storage", at.where("name = 'Pumpspeicherkraftwerk Ebensee'").first()["technology"] == "storage_pumped")
-check("AT filing date", str(hoef["filing_date"]) == "2026-03-06")
+hoef = at.where("name = 'Windpark Höflein 2'").first()
+check("AT running procedure: 14,4 MW, permitting, filing date", hoef["mw"] == 14.4 and hoef["stage"] == "permitting" and str(hoef["filing_date"]) == "2026-03-06")
+check("AT kW converted", at.where("name = 'Windpark Sandl, Sandl'").first()["mw"] == 1.2)
 
 stages = t("gold_pipeline_stages")
 check("gold stages has all three countries", {r[0] for r in stages.select("country").distinct().collect()} == {"AT", "DE", "IT"})
-check("gold stages drops withdrawn AT projects", stages.where("country = 'AT' AND region = 'Burgenland'").count() == 0)
+check("gold stages leaves out old AT approvals and gravel pits", stages.where("country = 'AT'").agg(F.sum('projects')).first()[0] == 4)
 check("gold IT municipalities", t("gold_it_municipalities").count() == 3)
 check("country export written", os.path.exists(f"{root}/Files/exports/gold_pipeline_stages.json"))
 

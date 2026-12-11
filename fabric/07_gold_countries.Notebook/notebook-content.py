@@ -17,7 +17,7 @@
 # | --- | --- |
 # | `gold_pipeline_stages` | MW and projects by country, region, technology and common stage, for the comparison on the website |
 # | `gold_it_municipalities` | Italian requests per municipality, for the map |
-# | `gold_at_projects` | Austrian projects above `MIN_MW`, applicant only when a company |
+# | `gold_at_projects` | Austrian projects in permitting or recently approved, above `MIN_MW` |
 #
 # Germany counts single units of at least `MIN_MW` from the MaStR. Austria counts UVP projects. Italy counts
 # connection requests, which are many more than will ever be built. The `source` column says which is which.
@@ -198,7 +198,7 @@ if table_exists("silver_at_projects"):
         .select(COLS)
     )
     write_table(
-        at.where(F.col("technology").isin(TECHS) & ((F.col("mw") >= MIN_MW) | F.col("mw").isNull())),
+        at.where(F.col("stage").isin("permitting", "permitted") & F.col("technology").isin(TECHS) & ((F.col("mw") >= MIN_MW) | F.col("mw").isNull())),
         "gold_at_projects",
     )
 

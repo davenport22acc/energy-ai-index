@@ -35,26 +35,44 @@ for name, (cols, data) in answers.items():
     with open(f"{out}/terna/{name}.json", "w", encoding="utf-8") as f:
         json.dump({"Columns": cols, "Count": len(data), "Data": data, "LastDate": LAST}, f)
 
-uvp = {
+os.makedirs(f"{out}/uvp/info", exist_ok=True)
+mapsdata = {
+    "02 0571": {"v2id": 571, "province": "N", "year": 2025, "title": "Windpark Dürnkrut IV", "type": 23},
+    "02 0100": {"v2id": 100, "province": "O", "year": 2010, "title": "Windpark Alt", "type": 23},
+    "02 0200": {"v2id": 200, "province": "O", "year": 2024, "title": "Pumpspeicherkraftwerk Ebensee", "type": 22},
+    "02 0300": {"v2id": 300, "province": "N", "year": 2025, "title": "Kiesgrube Test", "type": 2},
+}
+info = {
+    571: {"titel": "Windpark Dürnkrut IV", "art": "Neues Vorhaben", "typ": "Energiewirtschaft", "status": "bewilligt",
+          "bundeslaender": ["Niederösterreich"], "standortGemeinden": ["2263 Dürnkrut", "2264 Jedenspeigen"],
+          "rechtsGrundlagen": ["UVP-G 2000 Anhang 1 Ziffer 6"], "year": 2025,
+          "zusammenFassung": "16 x Vestas V150-5.6 MW. Der geplante Windpark hat eine Gesamtnennleistung von 93,8 MW."},
+    100: {"titel": "Windpark Alt", "typ": "Energiewirtschaft", "status": "bewilligt", "bundeslaender": ["Oberösterreich"],
+          "rechtsGrundlagen": ["UVP-G 2000 Anhang 1 Ziffer 6"], "year": 2010, "zusammenFassung": "Leistung 20 MW"},
+    200: {"titel": "Pumpspeicherkraftwerk Ebensee", "typ": "Energiewirtschaft", "status": "bewilligt", "bundeslaender": ["Oberösterreich"],
+          "rechtsGrundlagen": ["UVP-G 2000 Anhang 1 Ziffer 30"], "year": 2024, "zusammenFassung": "Turbinenleistung 170 MW"},
+    300: {"titel": "Kiesgrube Test", "typ": "Bergbau", "status": "bewilligt", "bundeslaender": ["Niederösterreich"], "year": 2025,
+          "rechtsGrundlagen": ["UVP-G 2000 Anhang 1 Ziffer 25"], "zusammenFassung": "Abbau"},
+}
+with open(f"{out}/uvp/mapsdata.json", "w", encoding="utf-8") as f:
+    json.dump(mapsdata, f, ensure_ascii=False)
+for k, v in info.items():
+    with open(f"{out}/uvp/info/{k}.json", "w", encoding="utf-8") as f:
+        json.dump([v], f, ensure_ascii=False)
+
+running = {
     "source": "Umweltbundesamt, UVP-Datenbank",
     "scraped_at": "2026-12-01T03:17:00+00:00",
-    "count": 4,
+    "count": 2,
     "projects": [
         {"list_title": "Windpark Höflein 2", "title": "", "capacity": "Gesamtnennleistung 14,4 MW", "states": "Niederösterreich",
          "municipalities": "2465 Höflein; 2460 Bruck an der Leitha", "legal_basis": "UVP-G 2000 Anhang 1 Ziffer 6",
-         "project_type": "Energiewirtschaft", "procedure_status": "laufend", "procedure_step": "Einbringung des Genehmigungsantrages",
-         "applicant": "EVN Naturkraft GmbH", "filing_dates": ["2026-03-06"], "decision_text": "Keine Einträge gefunden."},
+         "procedure_status": "laufend", "procedure_step": "Einbringung des Genehmigungsantrages",
+         "applicant": "EVN Naturkraft GmbH", "filing_dates": ["2026-03-06"], "decision_text": ""},
         {"list_title": "Windpark Sandl, Sandl", "capacity": "Engpassleistung 1.200 kW", "states": "Oberösterreich",
-         "legal_basis": "UVP-G 2000 Anhang 1 Ziffer 6", "procedure_status": "abgeschlossen", "procedure_step": "Entscheidung",
-         "applicant": "", "filing_dates": [], "decision_text": "Bescheid genehmigt 2025-05-12"},
-        {"list_title": "Pumpspeicherkraftwerk Ebensee", "capacity": "Turbinenleistung 170 MW", "states": "Oberösterreich",
-         "legal_basis": "UVP-G 2000 Anhang 1 Ziffer 30", "procedure_status": "abgeschlossen", "procedure_step": "Entscheidung",
-         "applicant": "Energie AG Oberösterreich Erzeugung GmbH", "decision_text": "Bescheid genehmigt 2024-02-01"},
-        {"list_title": "Windpark Zurück", "capacity": "30 MW", "states": "Burgenland", "legal_basis": "UVP-G 2000 Anhang 1 Ziffer 6",
-         "procedure_status": "abgeschlossen", "procedure_step": "Entscheidung", "applicant": "Wind Test GmbH",
-         "decision_text": "Antrag zurückgezogen 2025-01-10"},
+         "legal_basis": "UVP-G 2000 Anhang 1 Ziffer 6", "procedure_status": "laufend", "applicant": "", "filing_dates": []},
     ],
 }
-with open(f"{out}/uvpdb.json", "w", encoding="utf-8") as f:
-    json.dump(uvp, f, ensure_ascii=False)
+with open(f"{out}/uvp/running.json", "w", encoding="utf-8") as f:
+    json.dump(running, f, ensure_ascii=False)
 print("country fixtures written to", out)

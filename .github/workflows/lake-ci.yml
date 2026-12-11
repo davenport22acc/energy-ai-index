@@ -54,7 +54,7 @@ jobs:
         run: |
           for i in 1 2; do
             python scripts/run_notebook.py notebooks/04_bronze_it_terna.py --param TERNA_JSON_DIR='"fixtures/terna"' --param LOAD_DATE='"20261201"'
-            python scripts/run_notebook.py notebooks/05_bronze_at_uvp.py --param UVP_JSON='"fixtures/uvpdb.json"'
+            python scripts/run_notebook.py notebooks/05_bronze_at_uvp.py --param UVP_DIR='"fixtures/uvp"' --param LOAD_DATE='"20261201"'
             python scripts/run_notebook.py notebooks/06_silver_at_it.py
             python scripts/run_notebook.py notebooks/07_gold_countries.py
           done

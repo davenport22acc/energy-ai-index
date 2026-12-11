@@ -19,8 +19,8 @@
 # | Stage | Meaning | AT (UVP) | IT (Terna) | DE (MaStR) |
 # | --- | --- | --- | --- | --- |
 # | `requested` | grid connection asked for | | STMG da accettare, STMG accettate | |
-# | `permitting` | in the permit procedure | procedure running | Progetti in valutazione | |
-# | `permitted` | permit granted | procedure closed with approval | Progetti con nulla osta | In Planung |
+# | `permitting` | in the permit procedure | procedure running (optional snapshot) | Progetti in valutazione | |
+# | `permitted` | permit granted | approved in the last three years | Progetti con nulla osta | In Planung |
 # | `ready_to_build` | connection contract signed | | STMD/Contratti | |
 # | `operating` | in operation | | | In Betrieb |
 #
@@ -234,58 +234,91 @@ silver_it.where("level = 'Region'").groupBy("technology", "stage").agg(F.round(F
 
 # CELL ********************
 
-at = newest("bronze_at_uvp")
-name = F.coalesce(F.when(F.trim("title") != "", F.trim("title")), F.trim("list_title"))
+def to_mw(column, pattern):
+    """First capacity in the text that matches the pattern, in MW. Handles "14,4 MW", "1.200 kW" and "93.8 MW"."""
+    c = F.coalesce(F.col(column), F.lit(""))
+    num = F.regexp_extract(c, pattern, 1)
+    unit = F.regexp_extract(c, pattern, 2)
+    norm = (
+        F.when(num.contains(","), F.regexp_replace(F.regexp_replace(num, r"\.", ""), ",", "."))
+        .when(num.rlike(r"^[0-9]{1,3}(\.[0-9]{3})+$"), F.regexp_replace(num, r"\.", ""))
+        .otherwise(num)
+    )
+    factor = F.when(F.upper(unit) == "GW", 1000).when(F.upper(unit) == "KW", 0.001).otherwise(1)
+    return F.when(num != "", F.round(norm.cast("double") * factor, 3))
 
-# Capacity: the first number with a unit in "Kapazität/Leistung", e.g. "Gesamtnennleistung 14,4 MW".
-cap = F.coalesce(F.col("capacity"), F.lit(""))
-num = F.regexp_extract(cap, r"([0-9][0-9.,]*)\s*(GW|MW|kW)", 1)
-unit = F.regexp_extract(cap, r"([0-9][0-9.,]*)\s*(GW|MW|kW)", 2)
-num_norm = (
-    F.when(num.contains(","), F.regexp_replace(F.regexp_replace(num, r"\.", ""), ",", "."))
-    .when(num.rlike(r"^[0-9]{1,3}(\.[0-9]{3})+$"), F.regexp_replace(num, r"\.", ""))
-    .otherwise(num)
-)
-mw = F.when(num != "", num_norm.cast("double") * F.when(unit == "GW", 1000).when(unit == "kW", 0.001).otherwise(1))
 
-text = F.lower(F.concat_ws(" ", name, F.coalesce("legal_basis", F.lit("")), F.coalesce("size", F.lit(""))))
-technology = (
-    F.when(text.rlike(r"ziffer 6\b|wind"), "wind")
-    .when(text.rlike(r"photovoltaik|agri-?pv|\bpv\b|solar"), "solar")
-    .when(text.rlike(r"pumpspeicher"), "storage_pumped")
-    .when(text.rlike(r"batterie|stromspeicher|energiespeicher"), "storage")
-    .when(text.rlike(r"ziffer 30|wasserkraft|kraftwerk"), "hydro")
-    .when(text.rlike(r"leitung|kv|umspannwerk|ziffer 16"), "grid")
-    .otherwise("other")
-)
+TOTAL = r"(?i)gesamt\w*leistung\D{0,40}?([0-9][0-9.,]*)\s*(GW|MW|kW)"
+ANY = r"([0-9][0-9.,]*)\s*(GW|MW|kW)\b"
 
-decision = F.lower(F.coalesce("decision_text", F.lit("")))
-status = F.lower(F.coalesce("procedure_status", F.lit("")))
-stage = (
-    F.when(status.contains("laufend"), "permitting")
-    .when(decision.rlike(r"abgewiesen|zurückgewiesen|zurückgezogen|eingestellt|versagt"), "dropped")
-    .when(decision.rlike(r"genehmig|bewilligt|positiv"), "permitted")
-    .otherwise("unknown")
-)
 
-silver_at = at.select(
-    F.sha2(F.lower(name), 256).substr(1, 16).alias("project_id"),
-    F.lit("AT").alias("country"),
-    name.alias("name"),
-    technology.alias("technology"),
-    F.round(mw, 3).alias("mw"),
+def technology_of(text):
+    t = F.lower(text)
+    return (
+        F.when(t.rlike(r"ziffer 6\b|wind"), "wind")
+        .when(t.rlike(r"photovoltaik|agri-?pv|\bpv\b|solar"), "solar")
+        .when(t.rlike(r"pumpspeicher"), "storage_pumped")
+        .when(t.rlike(r"batterie|stromspeicher|energiespeicher"), "storage")
+        .when(t.rlike(r"ziffer 30|wasserkraft|kraftwerk"), "hydro")
+        .when(t.rlike(r"leitung|kv|umspannwerk|ziffer 16"), "grid")
+        .otherwise("other")
+    )
+
+
+ap = newest("bronze_at_uvp_approved")
+snap_year = F.year(F.to_date("load_date", "yyyyMMdd"))
+year = F.col("year").cast("int")
+approved = ap.select(
+    F.trim("title").alias("name"),
+    technology_of(F.concat_ws(" ", "title", "legal_basis")).alias("technology"),
+    F.coalesce(to_mw("summary", TOTAL), to_mw("summary", ANY)).alias("mw"),
     F.trim(F.split(F.coalesce("states", F.lit("")), ";")[0]).alias("region"),
     "municipalities",
-    "applicant",
-    "kind",
+    F.lit(None).cast("string").alias("applicant"),
     "legal_basis",
-    "procedure_status",
-    F.coalesce(F.when(F.trim("procedure_step") != "", F.col("procedure_step")), F.col("list_step")).alias("procedure_step"),
-    stage.alias("stage"),
-    F.to_date(F.array_min(F.split(F.regexp_replace(F.coalesce("filing_dates", F.lit("")), " ", ""), ";")), "yyyy-MM-dd").alias("filing_date"),
-    F.to_date(F.regexp_extract(F.coalesce("decision_text", F.lit("")), r"(\d{4}-\d{2}-\d{2})", 1), "yyyy-MM-dd").alias("decision_date"),
+    F.col("status").alias("procedure_status"),
+    # Approved within the last three years: probably not built yet. Older approvals are left out of the pipeline.
+    F.when((F.col("status") == "bewilligt") & (year >= snap_year - 3), "permitted")
+    .when(F.col("status") == "bewilligt", "approved_earlier")
+    .otherwise("other").alias("stage"),
+    year.alias("decision_year"),
+    F.lit(None).cast("date").alias("filing_date"),
+    F.lit("approved").alias("source"),
     F.to_date("load_date", "yyyyMMdd").alias("snapshot_date"),
-).dropDuplicates(["project_id"])
+)
+
+parts = [approved]
+if table_exists("bronze_at_uvp_running"):
+    run = newest("bronze_at_uvp_running")
+    run_name = F.coalesce(F.when(F.trim("title") != "", F.trim("title")), F.trim("list_title"))
+    parts.append(
+        run.where(F.lower("procedure_status").contains("laufend")).select(
+            run_name.alias("name"),
+            technology_of(F.concat_ws(" ", run_name, "legal_basis")).alias("technology"),
+            F.coalesce(to_mw("capacity", TOTAL), to_mw("capacity", ANY)).alias("mw"),
+            F.trim(F.split(F.coalesce("states", F.lit("")), ";")[0]).alias("region"),
+            "municipalities",
+            "applicant",
+            "legal_basis",
+            "procedure_status",
+            F.lit("permitting").alias("stage"),
+            F.lit(None).cast("int").alias("decision_year"),
+            F.to_date(F.array_min(F.split(F.regexp_replace(F.coalesce("filing_dates", F.lit("")), " ", ""), ";")), "yyyy-MM-dd").alias("filing_date"),
+            F.lit("running").alias("source"),
+            F.to_date("load_date", "yyyyMMdd").alias("snapshot_date"),
+        )
+    )
+
+silver_at = parts[0]
+for p in parts[1:]:
+    silver_at = silver_at.unionByName(p)
+# One row per project name; an approval wins over an older running entry of the same name.
+w = Window.partitionBy(F.lower("name")).orderBy(F.when(F.col("source") == "approved", 0).otherwise(1))
+silver_at = (
+    silver_at.withColumn("_r", F.row_number().over(w)).where("_r = 1").drop("_r")
+    .withColumn("project_id", F.sha2(F.lower("name"), 256).substr(1, 16))
+    .withColumn("country", F.lit("AT"))
+)
 write_table(silver_at, "silver_at_projects")
 silver_at.groupBy("technology", "stage").agg(F.count("*").alias("projects"), F.round(F.sum("mw")).alias("mw")).orderBy("technology", "stage").show(40, False)
 

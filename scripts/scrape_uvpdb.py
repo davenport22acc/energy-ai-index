@@ -99,6 +99,10 @@ def section(text: str, start: str, end: str) -> str:
     return text[i + len(start): j if j > 0 else None].strip()
 
 
+class Blocked(RuntimeError):
+    pass
+
+
 def wait_text(page, text, timeout=30000):
     page.wait_for_function("(t) => document.body.innerText.includes(t)", arg=text, timeout=timeout)
 
@@ -142,19 +146,17 @@ def scrape(max_projects: int | None):
         page = browser.new_page(viewport={"width": 1400, "height": 1000}, user_agent=UA)
         page.on("requestfailed", lambda r: print("REQUEST FAILED:", r.url[:120], r.failure, flush=True))
         page.on("response", lambda r: r.status >= 300 and print("HTTP", r.status, r.url[:120], flush=True))
-        page.on("console", lambda m: print("CONSOLE:", m.type, m.text[:300], flush=True))
-        page.goto(URL, wait_until="networkidle")
-        try:
-            wait_text(page, "Datensätze", timeout=60000)
-        except Exception:
-            os.makedirs("out", exist_ok=True)
-            page.screenshot(path="out/start.png", full_page=True)
-            with open("out/start.txt", "w", encoding="utf-8") as f:
-                f.write(page.url + "\n\n" + page.content()[:20000])
-            print("URL:", page.url, "| title:", page.title())
-            print("TEXT:", page.evaluate("() => document.body.innerText")[:1500])
-            print("HTML:", page.content()[:1500])
-            raise
+        for attempt in range(4):
+            page.goto(URL, wait_until="networkidle")
+            try:
+                wait_text(page, "Datensätze", timeout=45000)
+                break
+            except Exception:
+                print(f"Search page did not load (attempt {attempt + 1}), waiting before the next try", flush=True)
+                time.sleep(120 * (attempt + 1))
+        else:
+            browser.close()
+            raise Blocked("The UVP database did not answer (HTTP 429 or empty page).")
         leaf_click(page, f"{TYPE} (", exact=False)
         wait_text(page, "gefilterte")
         set_page_size(page)
@@ -202,7 +204,12 @@ def main():
     ap.add_argument("--max", type=int, default=0, help="stop after N projects (test runs)")
     args = ap.parse_args()
     started = datetime.now(timezone.utc)
-    projects = scrape(args.max or None)
+    try:
+        projects = scrape(args.max or None)
+    except Blocked as exc:
+        # The running procedures are optional for the pipeline: warn and keep the last snapshot.
+        print(f"WARNING: {exc} No snapshot written, the previous one stays.")
+        return
     if not projects:
         sys.exit("No projects read: the page layout may have changed.")
     os.makedirs(args.out_dir, exist_ok=True)
