@@ -14,6 +14,9 @@ Plan: Claude Doc "Energy Pipeline Radar: Plan".
 | Source | Country | Status |
 | --- | --- | --- |
 | Marktstammdatenregister (DL-DE-BY-2.0) | DE | Medallion notebooks `notebooks/01` to `03`, monthly |
+| Terna Econnextion: grid connection requests per region and municipality, renewables and storage | IT | `notebooks/04`, monthly |
+| UVP database (Umweltbundesamt): approved projects via the UVP_maps data | AT | `notebooks/05`, monthly |
+| UVP database: running procedures, browser run on GitHub (`scripts/scrape_uvpdb.py`), optional | AT | blocked by HTTP 429 from GitHub so far |
 | BNetzA auction results | DE | next |
 | Terna MACSE results | IT | next |
 | Free grid capacity per substation (quarterly PDFs) | AT | next |
