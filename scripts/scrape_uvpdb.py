@@ -140,6 +140,9 @@ def scrape(max_projects: int | None):
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1400, "height": 1000}, user_agent=UA)
+        page.on("requestfailed", lambda r: print("REQUEST FAILED:", r.url[:120], r.failure, flush=True))
+        page.on("response", lambda r: r.status >= 300 and print("HTTP", r.status, r.url[:120], flush=True))
+        page.on("console", lambda m: print("CONSOLE:", m.type, m.text[:300], flush=True))
         page.goto(URL, wait_until="networkidle")
         try:
             wait_text(page, "Datensätze", timeout=60000)
