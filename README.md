@@ -40,6 +40,18 @@ Plan: Claude Doc "Energy Pipeline Radar: Plan".
 
 Source list for steps 3 and 4: Andreas Ostheimer, "45 data sources for Europe" (X, 11 Dec 2026). Every source gets its licence checked before it is built in.
 
+## Backlog (optimise later, as of 11 Dec 2026)
+
+Steps 1 and 2 of the roadmap are built. Open items:
+
+- **AT running procedures:** `scripts/scrape_uvpdb.py` is blocked by HTTP 429 from GitHub runners. Options: run it from Databricks or locally, or slow it down further.
+- **AT capacity:** AI extraction of developer, turbine type and MW from the UVP summaries (regex only today).
+- **DE:** BNetzA auction results as a stage between permitted and operating.
+- **IT:** MACSE storage auctions; Terna has no history, so keep the monthly snapshots.
+- **AT grid:** grid capacity PDFs of the DSOs (free capacity per substation).
+- **Ops:** unpause the monthly Databricks job once a full run is confirmed.
+- Roadmap steps 3 and 4 above.
+
 ## Run
 
 Automatic: GitHub Actions runs `ingest-mastr` monthly and on every push to `src/epr/ingest/mastr.py`. Parquet files are attached to the run as an artifact, the summary lands in `data/reports/mastr_summary.md`.
