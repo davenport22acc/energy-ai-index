@@ -20,6 +20,11 @@ from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright
 
 URL = "https://secure.umweltbundesamt.at/uvpdb/public"
+# The RAP app only renders for browsers it recognises, so the project tag is appended to a normal Chrome identifier.
+UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36 "
+    "accilium-energy-pipeline-radar/0.3 (research)"
+)
 TYPE = "Energiewirtschaft"
 LABELS = [
     "Titel", "Art", "Größe/Umfang", "Kapazität/Leistung", "Bundesländer", "Standortgemeinden", "Rechtsgrundlage",
@@ -134,7 +139,7 @@ def set_page_size(page, size="250"):
 def scrape(max_projects: int | None):
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        page = browser.new_page(viewport={"width": 1400, "height": 1000}, user_agent="accilium-energy-pipeline-radar/0.3 (research)")
+        page = browser.new_page(viewport={"width": 1400, "height": 1000}, user_agent=UA)
         page.goto(URL, wait_until="networkidle")
         try:
             wait_text(page, "Datensätze", timeout=60000)
