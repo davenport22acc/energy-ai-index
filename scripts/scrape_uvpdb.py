@@ -136,7 +136,14 @@ def scrape(max_projects: int | None):
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1400, "height": 1000}, user_agent="accilium-energy-pipeline-radar/0.3 (research)")
         page.goto(URL, wait_until="networkidle")
-        wait_text(page, "Datensätze")
+        try:
+            wait_text(page, "Datensätze", timeout=60000)
+        except Exception:
+            os.makedirs("out", exist_ok=True)
+            page.screenshot(path="out/start.png", full_page=True)
+            with open("out/start.txt", "w", encoding="utf-8") as f:
+                f.write(page.url + "\n\n" + page.content()[:20000])
+            raise
         leaf_click(page, f"{TYPE} (", exact=False)
         wait_text(page, "gefilterte")
         set_page_size(page)

@@ -61,4 +61,24 @@ check("gold_projects joins permit", projects.where("unit_id = 'W3'").first()["au
 
 check("JSON export written", os.path.exists(f"{root}/Files/exports/gold_pipeline_by_state.json"))
 
+# ---------- Austria and Italy (make_country_fixtures.py) ----------
+it = t("silver_it_connections")
+check("IT stages mapped", {r[0] for r in it.where("level = 'Region'").select("stage").distinct().collect()} == {"permitted", "requested", "permitting", "ready_to_build"})
+check("IT pumped storage", it.where("source_category = 'Pompaggio puro'").first()["technology"] == "storage_pumped")
+check("IT as-of date from the API", str(it.first()["as_of"]) == "2026-10-31")
+
+at = t("silver_at_projects")
+hoef = at.where("name = 'Windpark Höflein 2'").first()
+check("AT capacity 14,4 MW parsed", hoef["mw"] == 14.4 and hoef["technology"] == "wind" and hoef["stage"] == "permitting")
+check("AT kW converted", at.where("name = 'Windpark Sandl, Sandl'").first()["mw"] == 1.2)
+check("AT approved and dropped", at.where("name = 'Windpark Sandl, Sandl'").first()["stage"] == "permitted" and at.where("name = 'Windpark Zurück'").first()["stage"] == "dropped")
+check("AT pumped storage", at.where("name = 'Pumpspeicherkraftwerk Ebensee'").first()["technology"] == "storage_pumped")
+check("AT filing date", str(hoef["filing_date"]) == "2026-03-06")
+
+stages = t("gold_pipeline_stages")
+check("gold stages has all three countries", {r[0] for r in stages.select("country").distinct().collect()} == {"AT", "DE", "IT"})
+check("gold stages drops withdrawn AT projects", stages.where("country = 'AT' AND region = 'Burgenland'").count() == 0)
+check("gold IT municipalities", t("gold_it_municipalities").count() == 3)
+check("country export written", os.path.exists(f"{root}/Files/exports/gold_pipeline_stages.json"))
+
 sys.exit(1 if failures else 0)

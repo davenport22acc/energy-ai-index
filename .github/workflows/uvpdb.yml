@@ -30,7 +30,7 @@ jobs:
             python scripts/scrape_uvpdb.py out --max 5
           fi
       - uses: actions/upload-artifact@v4
-        if: always() && github.ref != 'refs/heads/main'
+        if: always()
         with:
           name: uvpdb-sample
           path: out/

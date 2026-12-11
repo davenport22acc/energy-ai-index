@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "04_bronze_it_terna",
+    "description": "04_bronze_it_terna"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "628fbc34-dc02-4324-9e42-e188f0fd4541"
+  }
+}
