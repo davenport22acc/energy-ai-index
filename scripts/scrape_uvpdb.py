@@ -143,6 +143,9 @@ def scrape(max_projects: int | None):
             page.screenshot(path="out/start.png", full_page=True)
             with open("out/start.txt", "w", encoding="utf-8") as f:
                 f.write(page.url + "\n\n" + page.content()[:20000])
+            print("URL:", page.url, "| title:", page.title())
+            print("TEXT:", page.evaluate("() => document.body.innerText")[:1500])
+            print("HTML:", page.content()[:1500])
             raise
         leaf_click(page, f"{TYPE} (", exact=False)
         wait_text(page, "gefilterte")

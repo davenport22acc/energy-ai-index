@@ -147,6 +147,7 @@ LOAD_DATE = LOAD_DATE or datetime.now(timezone.utc).strftime("%Y%m%d")
 import json
 import re
 import time
+from datetime import timedelta
 
 import requests
 
@@ -190,8 +191,12 @@ def fetch(dataset, view):
             page += 1
     cols = list(answers[0]["Columns"])
     rows = [row for a in answers for row in a["Data"]]
-    ms = re.search(r"\d+", answers[0].get("LastDate") or "")
-    as_of = datetime.fromtimestamp(int(ms.group()) / 1000, timezone.utc).strftime("%Y-%m-%d") if ms else None
+    # "/Date(1793401200000+0100)/": milliseconds since 1970 plus the server's UTC offset (Italian time)
+    m = re.search(r"(\d+)([+-]\d{2})(\d{2})", answers[0].get("LastDate") or "")
+    as_of = None
+    if m:
+        offset = timedelta(hours=int(m.group(2)), minutes=int(m.group(2)[0] + m.group(3)))
+        as_of = (datetime.fromtimestamp(int(m.group(1)) / 1000, timezone.utc) + offset).strftime("%Y-%m-%d")
     return cols, rows, as_of
 
 
