@@ -10,6 +10,8 @@
 # MAGIC
 # MAGIC Germany counts single units of at least `MIN_MW` from the MaStR. Austria counts UVP projects. Italy counts
 # MAGIC connection requests, which are many more than will ever be built. The `source` column says which is which.
+# MAGIC Italy has its own grid stages (`grid_review`, `grid_approved`, `grid_contract`): Terna's "nulla osta" is the
+# MAGIC grid operator's technical approval, not a building permit, so it is not counted as `permitted`.
 
 # COMMAND ----------
 

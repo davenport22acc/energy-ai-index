@@ -63,7 +63,8 @@ check("JSON export written", os.path.exists(f"{root}/Files/exports/gold_pipeline
 
 # ---------- Austria and Italy (make_country_fixtures.py) ----------
 it = t("silver_it_connections")
-check("IT stages mapped", {r[0] for r in it.where("level = 'Region'").select("stage").distinct().collect()} == {"permitted", "requested", "permitting", "ready_to_build"})
+check("IT stages mapped", {r[0] for r in it.where("level = 'Region'").select("stage").distinct().collect()} == {"requested", "grid_review", "grid_approved", "grid_contract"})
+check("IT stage names are case-insensitive", it.where("source_category = 'Pompaggio Misto'").first()["technology"] == "storage_pumped")
 check("IT pumped storage", it.where("source_category = 'Pompaggio puro'").first()["technology"] == "storage_pumped")
 check("IT as-of date from the API", str(it.first()["as_of"]) == "2026-10-31")
 
