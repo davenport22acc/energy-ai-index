@@ -19,10 +19,14 @@
 # | Stage | Meaning | AT (UVP) | IT (Terna) | DE (MaStR) |
 # | --- | --- | --- | --- | --- |
 # | `requested` | grid connection asked for | | STMG da accettare, STMG accettate | |
-# | `permitting` | in the permit procedure | procedure running (optional snapshot) | Progetti in valutazione | |
-# | `permitted` | permit granted | approved in the last three years | Progetti con nulla osta | In Planung |
-# | `ready_to_build` | connection contract signed | | STMD/Contratti | |
+# | `permitting` | in the permit procedure | procedure running (optional snapshot) | | |
+# | `permitted` | permit granted | approved in the last three years | | In Planung |
+# | `grid_review` | grid operator checks the connection project | | Progetti in valutazione | |
+# | `grid_approved` | grid operator's technical approval, no building permit | | Progetti con nulla osta | |
+# | `grid_contract` | detailed connection solution or contract | | STMD/Contratti | |
 # | `operating` | in operation | | | In Betrieb |
+#
+# Italy's stages describe the grid connection process only, so they stay separate from the DE and AT permit stages.
 #
 # Writes `silver_it_connections` and `silver_at_projects` from the newest bronze load.
 
@@ -184,9 +188,11 @@ def newest(name):
 
 # CELL ********************
 
+# Terna stages describe the grid connection process, not the building permit. "nulla osta" is Terna's technical
+# approval of the connection project, so Italy gets its own grid_* stages and is not mixed with DE/AT permits.
 IT_STAGE = {
-    "STMG da accettare": "requested", "STMG accettate": "requested", "Progetti in valutazione": "permitting",
-    "Progetti con nulla osta": "permitted", "STMD/Contratti": "ready_to_build",
+    "STMG da accettare": "requested", "STMG accettate": "requested", "Progetti in valutazione": "grid_review",
+    "Progetti con nulla osta": "grid_approved", "STMD/Contratti": "grid_contract",
 }
 IT_TECH = {
     "Solare": "solar", "Eolico on-shore": "wind", "Eolico off-shore": "wind_offshore", "Idroelettrico": "hydro",
@@ -196,9 +202,10 @@ IT_TECH = {
 
 
 def mapped(column, mapping, default="other"):
-    e = None
+    """Case-insensitive lookup (Terna writes e.g. "Pompaggio Misto" and "Pompaggio puro")."""
+    e, c = None, F.lower(F.trim(F.col(column)))
     for k, v in mapping.items():
-        e = (F.when(F.col(column) == k, v) if e is None else e.when(F.col(column) == k, v))
+        e = (F.when(c == k.lower(), v) if e is None else e.when(c == k.lower(), v))
     return e.otherwise(default)
 
 

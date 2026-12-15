@@ -15,7 +15,8 @@
 | `06_silver_at_it` | Silver | `silver_it_connections`, `silver_at_projects`, both with technology, MW and common `stage` |
 | `07_gold_countries` | Gold | `gold_pipeline_stages` (AT, DE, IT), `gold_it_municipalities`, `gold_at_projects`, JSON in `exports/` |
 
-Common stages: `requested` (grid connection asked for), `permitting`, `permitted`, `ready_to_build`, `operating`.
+Common stages: `requested` (grid connection asked for), `permitting`, `permitted`, `operating` (DE, AT).
+Italy uses grid stages from Terna: `requested` (STMG), `grid_review` (Progetti in valutazione), `grid_approved` (nulla osta, Terna's technical approval, no building permit), `grid_contract` (STMD/Contratti).
 Each country covers a different part: DE permitted and operating (MaStR), AT permitting and permitted (UVP),
 IT requested to ready to build (Terna).
 

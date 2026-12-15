@@ -26,6 +26,7 @@ answers = {
     "Accumuli_Region": (REGION_COLS, [
         ["PUGLIA", "Accumuli", "Accumulo stand-alone", "Progetti in valutazione", 9000.0, 60],
         ["SARDEGNA", "Accumuli", "Pompaggio puro", "STMG da accettare", 1200.0, 3],
+        ["SICILIA", "Accumuli", "Pompaggio Misto", "STMG accettate", 300.0, 1],
     ]),
     "Accumuli_Municipality": (MUNI_COLS, [
         ["PUGLIA", "BRINDISI", "BRINDISI", "Accumuli", "Accumulo stand-alone", "Progetti in valutazione", 4690.41368],
