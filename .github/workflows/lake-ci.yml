@@ -35,6 +35,7 @@ jobs:
         run: |
           python tests/make_mastr_fixture.py fixtures
           python tests/make_country_fixtures.py fixtures
+          python tests/make_context_fixtures.py fixtures
       - name: Month 1
         run: |
           python scripts/run_notebook.py notebooks/01_bronze_mastr.py --param MASTR_ZIP=fixtures/Gesamtdatenexport_20261101.zip --param LOAD_DATE='"20261101"'
@@ -57,6 +58,14 @@ jobs:
             python scripts/run_notebook.py notebooks/05_bronze_at_uvp.py --param UVP_DIR='"fixtures/uvp"' --param LOAD_DATE='"20261201"'
             python scripts/run_notebook.py notebooks/06_silver_at_it.py
             python scripts/run_notebook.py notebooks/07_gold_countries.py
+          done
+      - name: Context layers and prices (run twice, idempotent)
+        run: |
+          for i in 1 2; do
+            python scripts/run_notebook.py notebooks/08_bronze_context.py --param CONTEXT_DIR='"fixtures/context"' --param LOAD_DATE='"20261203"'
+            python scripts/run_notebook.py notebooks/09_bronze_prices.py --param PRICE_DIR='"fixtures/prices"' --param LOAD_DATE='"20261203"'
+            python scripts/run_notebook.py notebooks/10_silver_context.py
+            python scripts/run_notebook.py notebooks/11_gold_context.py
           done
       - name: Check lake
         run: python tests/check_lake.py
