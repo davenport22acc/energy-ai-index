@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energy Pipeline Radar | accilium</title>
+<meta name="claude:search" content="Website des Energy Pipeline Radar: Projekt-Pipeline für Wind, PV und Speicher in Österreich, Deutschland und Italien. Kennzahlen, Balken je Verfahrensstufe mit Technologie-Filter, Regionskarte, Speicher-Preisspreads und eine Methodik-Tabelle in Petrol und Mint.">
+<meta name="description" content="Projekt-Pipeline für Wind, PV und Speicher in Österreich, Deutschland und Italien aus offenen Registern, monatlich aktualisiert.">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#ueberblick">Zum Inhalt</a>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#">
+      <img src="assets/accilium_logo_white.svg" alt="accilium" class="logo" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'logo-text',textContent:'accilium'}))">
+      <span class="brand-name">Energy Pipeline Radar</span>
+    </a>
+    <nav aria-label="Hauptnavigation" class="nav">
+      <a href="#ueberblick">Überblick</a>
+      <a href="#karte">Regionen</a>
+      <a href="#speicher">Speicher</a>
+      <a href="#akteure">Wer macht was</a>
+      <a href="#methodik">Methodik</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Projekt-Pipeline Wind, PV und Speicher · <span id="asof">Stand –</span></p>
+    <h1>Wo in Österreich, Deutschland und Italien die nächsten Gigawatt entstehen</h1>
+    <p class="lead">Offene Register und Behördendaten, monatlich aktualisiert. Für Projektentwickler, die wissen wollen, wo sich die Pipeline staut und wo noch Platz ist.</p>
+    <div class="kpis" id="kpis" aria-live="polite"></div>
+  </div>
+</section>
+
+<main>
+  <section id="ueberblick" class="wrap block">
+    <div class="block-head">
+      <div>
+        <h2>Pipeline nach Stufe</h2>
+        <p>Jedes Land zeigt einen anderen Abschnitt des Wegs ans Netz. Deutschland zählt Anlagen, Österreich UVP-Projekte, Italien Netzanschlussanträge.</p>
+      </div>
+      <div class="pills" role="group" aria-label="Technologie wählen" id="tech-pills"></div>
+    </div>
+    <div class="cards" id="country-cards"></div>
+    <p class="legend">Legende: <b>Genehmigt</b> = Genehmigung liegt vor, Anlage noch nicht in Betrieb. <b>Netzprüfung</b> = Terna prüft das Anschlussprojekt. <b>Netz-Zustimmung</b> = technische Freigabe des Netzbetreibers (nulla osta), keine Baugenehmigung. <b>Anschlussvertrag</b> = detaillierte Anschlusslösung oder Vertrag (STMD). <b>Speicher</b> umfasst Batterien und Pumpspeicher.</p>
+  </section>
+
+  <section id="karte" class="wrap block">
+    <div class="block-head">
+      <div>
+        <h2>Regionen</h2>
+        <p>Wo die Pipeline liegt, wie viel Fläche geschützt ist und wie viele Umspannwerke es gibt.</p>
+      </div>
+      <label class="select" id="metric-wrap">Kennzahl
+        <select id="metric"></select>
+      </label>
+    </div>
+    <div id="map-area"></div>
+  </section>
+
+  <section id="speicher" class="wrap block">
+    <div class="block-head">
+      <div>
+        <h2>Speicher: der neue Markt</h2>
+        <p>Batteriespeicher wachsen schneller als jede andere Technologie und durchlaufen meist kürzere Verfahren als Wind.</p>
+      </div>
+    </div>
+    <div class="tiles" id="storage-tiles"></div>
+    <div id="prices"></div>
+  </section>
+
+  <section id="akteure" class="wrap block">
+    <div class="block-head">
+      <div>
+        <h2>Wer macht was</h2>
+        <p>Die aktivsten Unternehmen mit genehmigter, noch nicht gebauter Leistung.</p>
+      </div>
+    </div>
+    <div id="developers"></div>
+  </section>
+
+  <section id="methodik" class="wrap block">
+    <h2>Methodik</h2>
+    <div class="scroll">
+      <table class="t">
+        <thead><tr><th scope="col">Stufe</th><th scope="col">Deutschland (MaStR)</th><th scope="col">Österreich (UVP-Datenbank)</th><th scope="col">Italien (Terna)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Anschluss beantragt</th><td></td><td></td><td>STMG da accettare, STMG accettate</td></tr>
+          <tr><th scope="row">In Genehmigung</th><td></td><td>Laufende UVP-Verfahren (folgt)</td><td></td></tr>
+          <tr><th scope="row">Netzprüfung</th><td></td><td></td><td>Progetti in valutazione</td></tr>
+          <tr><th scope="row">Netz-Zustimmung</th><td></td><td></td><td>Progetti con nulla osta</td></tr>
+          <tr><th scope="row">Anschlussvertrag</th><td></td><td></td><td>STMD/Contratti</td></tr>
+          <tr><th scope="row">Genehmigt</th><td>Status „In Planung“</td><td>UVP-Bescheid der letzten 3 Jahre</td><td></td></tr>
+          <tr><th scope="row">In Betrieb</th><td>Status „In Betrieb“</td><td></td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Die Länder sind nicht eins zu eins vergleichbar. Italienische Zahlen sind Anträge, von denen nur ein Teil gebaut wird. Österreich erfasst nur Projekte mit UVP-Pflicht, kleinere Wind- und PV-Projekte und Batteriespeicher fehlen. Deutschland zeigt Anlagen ab einer Mindestgröße, kleine Dachanlagen und Heimspeicher sind nicht enthalten.</p>
+    <p>Schutzgebiete und Umspannwerke werden der Region zugeordnet, in der ihr Mittelpunkt liegt. Schutzgebiete können sich überlappen, der Flächenanteil ist daher eine Obergrenze. Die Batterie-Marge rechnet mit 1 MW / 2 MWh, einem Zyklus pro Tag, 85 % Wirkungsgrad und nur Day-Ahead-Preisen. Sie dient dem Vergleich und ist kein Business Case.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-row">
+    <span id="sources">Quellen: Marktstammdatenregister (Bundesnetzagentur, dl-de/by-2-0) · Terna Econnextion · UVP-Datenbank des Umweltbundesamts</span>
+    <span>Aktualisierung monatlich · Keine personenbezogenen Daten</span>
+  </div>
+</footer>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

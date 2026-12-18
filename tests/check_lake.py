@@ -106,6 +106,7 @@ de = sp.where("zone = 'DE-LU'").first()
 check("prices: negative hours counted", de["negative_hours"] > 0)
 check("prices: battery margin positive", de["battery_2h_eur_per_mw"] > 0)
 check("prices: licence kept per zone", "SMARD" in de["license_info"] and "internal" in sp.where("zone = 'IT-South'").first()["license_info"])
+check("developers export written", os.path.exists(f"{root}/Files/exports/gold_developers.json"))
 check("context exports written", all(os.path.exists(f"{root}/Files/exports/{n}") for n in ["gold_region_context.json", "gold_price_spreads.json", "regions.geojson"]))
 
 sys.exit(1 if failures else 0)

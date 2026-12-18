@@ -187,3 +187,18 @@ for t in ["gold_pipeline_by_state", "gold_status_transitions"]:
     with open(f"{export_dir}/{t}.json", "w", encoding="utf-8") as f:
         json.dump(rows, f, ensure_ascii=False, default=str)
     print(f"{export_dir}/{t}.json: {len(rows)} rows")
+
+# Most active companies with planned capacity (companies only, no persons), for "Wer macht was" on the website.
+top = (
+    read_table("gold_projects").where(F.col("company_name").isNotNull())
+    .groupBy("company_name").agg(F.sum("net_mw").alias("total")).orderBy(F.desc("total")).limit(500)
+)
+developers = (
+    read_table("gold_projects").join(top.select("company_name"), "company_name")
+    .groupBy("company_name", "technology")
+    .agg(F.count("*").alias("units"), F.round(F.sum("net_mw"), 1).alias("mw"))
+)
+rows = [r.asDict() for r in developers.collect()]
+with open(f"{export_dir}/gold_developers.json", "w", encoding="utf-8") as f:
+    json.dump(rows, f, ensure_ascii=False, default=str)
+print(f"{export_dir}/gold_developers.json: {len(rows)} rows")

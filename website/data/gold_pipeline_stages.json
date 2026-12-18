@@ -1,0 +1,290 @@
+[
+{
+"country": "AT",
+"region": null,
+"technology": "hydro",
+"stage": "permitted",
+"mw": 56.0,
+"projects": 5,
+"source": "UVP-Datenbank"
+},
+{
+"country": "AT",
+"region": null,
+"technology": "wind",
+"stage": "permitted",
+"mw": 1270.0,
+"projects": 29,
+"source": "UVP-Datenbank"
+},
+{
+"country": "DE",
+"region": null,
+"technology": "solar",
+"stage": "operating",
+"mw": 40006.0,
+"projects": 8523,
+"source": "MaStR"
+},
+{
+"country": "DE",
+"region": null,
+"technology": "solar",
+"stage": "permitted",
+"mw": 7466.0,
+"projects": 782,
+"source": "MaStR"
+},
+{
+"country": "DE",
+"region": null,
+"technology": "storage",
+"stage": "operating",
+"mw": 4910.0,
+"projects": 609,
+"source": "MaStR"
+},
+{
+"country": "DE",
+"region": null,
+"technology": "storage",
+"stage": "permitted",
+"mw": 13167.0,
+"projects": 757,
+"source": "MaStR"
+},
+{
+"country": "DE",
+"region": null,
+"technology": "storage_pumped",
+"stage": "operating",
+"mw": 9892.0,
+"projects": 102,
+"source": "MaStR"
+},
+{
+"country": "DE",
+"region": null,
+"technology": "storage_pumped",
+"stage": "permitted",
+"mw": 57.0,
+"projects": 1,
+"source": "MaStR"
+},
+{
+"country": "DE",
+"region": null,
+"technology": "wind",
+"stage": "operating",
+"mw": 81531.0,
+"projects": 26704,
+"source": "MaStR"
+},
+{
+"country": "DE",
+"region": null,
+"technology": "wind",
+"stage": "permitted",
+"mw": 55024.0,
+"projects": 8664,
+"source": "MaStR"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "hydro",
+"stage": "grid_approved",
+"mw": 606.0,
+"projects": 3,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "hydro",
+"stage": "grid_contract",
+"mw": 262.0,
+"projects": 7,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "hydro",
+"stage": "grid_review",
+"mw": 102.0,
+"projects": 1,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "hydro",
+"stage": "requested",
+"mw": 965.0,
+"projects": 8,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "solar",
+"stage": "grid_approved",
+"mw": 57170.0,
+"projects": 1404,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "solar",
+"stage": "grid_contract",
+"mw": 10968.0,
+"projects": 244,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "solar",
+"stage": "grid_review",
+"mw": 19767.0,
+"projects": 540,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "solar",
+"stage": "requested",
+"mw": 47391.0,
+"projects": 1229,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "storage",
+"stage": "grid_approved",
+"mw": 91309.0,
+"projects": 1164,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "storage",
+"stage": "grid_contract",
+"mw": 17862.0,
+"projects": 203,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "storage",
+"stage": "grid_review",
+"mw": 53329.0,
+"projects": 608,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "storage",
+"stage": "requested",
+"mw": 111097.0,
+"projects": 1403,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "storage_pumped",
+"stage": "grid_approved",
+"mw": 2110.0,
+"projects": 7,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "storage_pumped",
+"stage": "grid_review",
+"mw": 750.0,
+"projects": 2,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "storage_pumped",
+"stage": "requested",
+"mw": 4326.0,
+"projects": 15,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "wind",
+"stage": "grid_approved",
+"mw": 39114.0,
+"projects": 742,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "wind",
+"stage": "grid_contract",
+"mw": 2798.0,
+"projects": 82,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "wind",
+"stage": "grid_review",
+"mw": 17051.0,
+"projects": 305,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "wind",
+"stage": "requested",
+"mw": 43064.0,
+"projects": 847,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "wind_offshore",
+"stage": "grid_approved",
+"mw": 8373.0,
+"projects": 16,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "wind_offshore",
+"stage": "grid_review",
+"mw": 10867.0,
+"projects": 17,
+"source": "Terna Econnextion"
+},
+{
+"country": "IT",
+"region": null,
+"technology": "wind_offshore",
+"stage": "requested",
+"mw": 42278.0,
+"projects": 60,
+"source": "Terna Econnextion"
+}
+]
