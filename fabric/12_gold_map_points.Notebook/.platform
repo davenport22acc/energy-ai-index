@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "12_gold_map_points",
+    "description": "12_gold_map_points"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "4358d916-78c3-480e-a19b-a80cf7565f45"
+  }
+}

@@ -109,4 +109,16 @@ check("prices: licence kept per zone", "SMARD" in de["license_info"] and "intern
 check("developers export written", os.path.exists(f"{root}/Files/exports/gold_developers.json"))
 check("context exports written", all(os.path.exists(f"{root}/Files/exports/{n}") for n in ["gold_region_context.json", "gold_price_spreads.json", "regions.geojson", "substations.json", "natura_sites.json"]))
 
+# ---------- Map points (12) ----------
+mp = t("gold_map_points")
+by = {(r["country"], r["source"]) for r in mp.select("country", "source").distinct().collect()}
+check("map points from all four sources", {("DE", "MaStR"), ("AT", "UVP"), ("AT", "OSM"), ("IT", "Terna"), ("IT", "OSM")} <= by)
+check("map: German unit keeps its own coordinates", mp.where("country = 'DE' AND lat = 52.3 AND lon = 14.5").count() == 1)
+check("map: private operator stays anonymous", mp.where("country = 'DE' AND label IS NOT NULL").select("label").distinct().count() == mp.where("country = 'DE' AND label IS NOT NULL AND label IN ('Nordwind Projekt GmbH', 'Sonne und Speicher AG')").select("label").distinct().count())
+check("map: UVP project placed at its municipality", mp.where("source = 'UVP' AND detail LIKE '%Dürnkrut%'").count() >= 1)
+check("map: Terna requests placed at the comune", mp.where("source = 'Terna' AND label = 'Cerignola'").count() >= 1)
+check("map: OSM wind farm dropped when turbines exist", mp.where("source = 'OSM' AND label = 'Windpark Test'").count() == 0)
+check("map: OSM kW output converted", mp.where("source = 'OSM' AND country = 'IT' AND technology = 'wind'").first()["mw"] == 2.3)
+check("map export written", os.path.exists(f"{root}/Files/exports/plants.json"))
+
 sys.exit(1 if failures else 0)

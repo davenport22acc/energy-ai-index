@@ -19,6 +19,8 @@
 # | `silver_natura2000_sites` | protected site in AT, DE, IT | typed, land area without the sea part, region of its centre point |
 # | `silver_substations` | substation with a voltage tag | highest voltage in kV, region of its centre point |
 # | `silver_prices` | bidding zone and price interval | timestamp, EUR/MWh, licence of the zone |
+# | `silver_municipalities` | municipality in AT and IT (OpenStreetMap) | centre point and a name key to match UVP and Terna names |
+# | `silver_osm_plants` | built plant or single wind turbine in AT and IT | technology, MW where tagged; wind farms are dropped when their turbines are mapped |
 #
 # A site or substation is placed in the region that holds its centre point. Large sites that cross a border count
 # for one region only. Sites can overlap (bird and habitat sites), so summed areas are an upper bound.
@@ -377,6 +379,68 @@ prices = (
 write_table(prices, "silver_prices")
 prices.groupBy("zone").agg(F.count("*").alias("intervals"), F.min("ts").alias("from"), F.max("ts").alias("to"),
                            F.round(F.avg("price_eur_mwh"), 1).alias("avg_eur_mwh")).orderBy("zone").show(20, False)
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# MARKDOWN ********************
+
+# ## silver_municipalities and silver_osm_plants
+
+# CELL ********************
+
+def name_key(name):
+    """'2263 Dürnkrut' and 'DÜRNKRUT' both give 'durnkrut'."""
+    if not name:
+        return None
+    name = re.sub(r"^\s*\d+\s*", "", str(name)).split("/")[0]
+    return re.sub(r"[^a-z]", "", unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()) or None
+
+
+if table_exists("bronze_osm_municipalities"):
+    muns = spark.createDataFrame(
+        [[r["country"], r["osm_ref"], r["name"], name_key(r["name"]), r["ref"], num(r["lat"]), num(r["lon"])]
+         for r in newest("bronze_osm_municipalities").collect() if r["name"]],
+        "country string, osm_ref string, name string, name_key string, ref string, lat double, lon double",
+    ).dropDuplicates(["country", "name_key"])
+    write_table(muns, "silver_municipalities")
+    muns.groupBy("country").count().show()
+
+TECH = {"wind": "wind", "solar": "solar", "photovoltaic": "solar", "hydro": "hydro", "battery": "storage", "storage": "storage"}
+
+
+def output_mw(v):
+    m = re.match(r"\s*([0-9]+(?:[.,][0-9]+)?)\s*(GW|MW|kW|W)?", str(v or ""), re.I)
+    if not m:
+        return None
+    x = float(m.group(1).replace(",", "."))
+    unit = (m.group(2) or "W").upper()
+    return round(x * {"GW": 1000, "MW": 1, "KW": 0.001, "W": 0.000001}[unit], 3)
+
+
+if table_exists("bronze_osm_plants"):
+    rows = []
+    raw = newest("bronze_osm_plants").collect()
+    turbine_countries = {r["country"] for r in raw if r["kind"] == "turbine"}
+    for r in raw:
+        tech = TECH.get((r["source"] or "").split(";")[0].strip().lower(), "other")
+        if tech == "hydro" and (r["method"] or "").lower().startswith("water-pumped"):
+            tech = "storage_pumped"
+        if r["kind"] == "plant" and tech == "wind" and r["country"] in turbine_countries:
+            continue  # the farm's turbines are mapped one by one
+        lon, lat = num(r["lon"]), num(r["lat"])
+        if lon is None or lat is None:
+            continue
+        rows.append([r["country"], r["osm_ref"], r["kind"], tech, output_mw(r["output"]), lon, lat, r["name"], r["operator"], r["start_date"]])
+    plants = spark.createDataFrame(
+        rows, "country string, osm_ref string, kind string, technology string, mw double, lon double, lat double, name string, operator string, start_date string"
+    ).dropDuplicates(["osm_ref"])
+    write_table(plants, "silver_osm_plants")
+    plants.groupBy("country", "technology").agg(F.count("*").alias("points"), F.round(F.sum("mw")).alias("mw_tagged")).orderBy("country", "technology").show(40, False)
 
 # METADATA ********************
 

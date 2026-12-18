@@ -60,7 +60,7 @@
   };
 
   const state = { tech: "all", phase: "pipeline", layers: { substations: false, natura: false }, step: -1 };
-  let deckgl = null, stages = [], focus = [], base = [], subs = null, natura = null, regionMode = false;
+  let deckgl = null, stages = [], focus = [], base = [], subs = null, natura = null, regionMode = false, plants = null, shown = [], zoomBand = 0;
   let grow = reduce ? 1 : 0, pulse = 1, vs = null, userMoved = false, flyUntil = 0, hover = null;
 
   function polysOf(geom) { return geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates; }
@@ -94,8 +94,17 @@
     return f.properties.key === hover ? [255, 255, 255, 250] : [...c, 235];
   }
 
+  const POINT_RGB = { wind: [84, 219, 192], wind_offshore: [40, 190, 210], solar: [255, 200, 87], storage: [143, 179, 255], storage_pumped: [190, 160, 255], hydro: [90, 170, 255], other: [200, 210, 210] };
+  const SOURCE_NAME = { MaStR: "Marktstammdatenregister", UVP: "UVP-Datenbank", OSM: "OpenStreetMap", Terna: "Terna" };
+  function filterPoints() {
+    shown = plants ? plants.filter((d) => techOk(state.tech, d.tech) && phaseOk(state.phase, d.stage)) : [];
+  }
+  const HEX_RAMP = (rgb) => [0.18, 0.32, 0.48, 0.64, 0.82, 1].map((k) => [12, 70, 84].map((x, i) => Math.round(x + (rgb[i] - x) * k)));
+
   function layers() {
     const m = maxAll();
+    const zoom = vs ? vs.zoom : 4;
+    if (plants) return plantLayers(zoom);
     const L = [
       new deck.GeoJsonLayer({
         id: "base", data: base, filled: true, stroked: true, getFillColor: [6, 38, 46, 255], getLineColor: [40, 95, 105, 200], lineWidthMinPixels: 0.6,
@@ -131,7 +140,60 @@
     return L;
   }
 
+  function plantLayers(zoom) {
+    const hexOn = zoom < 7;
+    const L = [
+      new deck.GeoJsonLayer({ id: "base", data: base, filled: true, stroked: true, getFillColor: [6, 38, 46, 255], getLineColor: [40, 95, 105, 200], lineWidthMinPixels: 0.6 }),
+      new deck.GeoJsonLayer({ id: "focus-flat", data: focus, filled: true, stroked: true, getFillColor: [10, 52, 62, 255], getLineColor: [84, 219, 192, 140], lineWidthMinPixels: 1 }),
+    ];
+    if (natura) L.push(new deck.ScatterplotLayer({
+      id: "natura", data: natura, visible: state.layers.natura, getPosition: (d) => [d.lon, d.lat],
+      getRadius: (d) => Math.sqrt(((d.land_area_ha || 0) * 10000) / Math.PI), radiusMinPixels: 1, getFillColor: [110, 231, 140, 45], getLineColor: [110, 231, 140, 140], stroked: true, lineWidthMinPixels: 0.5,
+    }));
+    L.push(new deck.HexagonLayer({
+      id: "hex", data: shown, visible: hexOn, pickable: true, extruded: true, radius: zoom < 5 ? 22000 : 12000, coverage: 0.88, upperPercentile: 99.5,
+      getPosition: (d) => d.p, getElevationWeight: (d) => d.mw || 0, elevationAggregation: "SUM", getColorWeight: (d) => d.mw || 0, colorAggregation: "SUM",
+      elevationScale: (zoom < 5 ? 90 : 45) * grow, colorRange: HEX_RAMP(TECH_RGB[state.tech]),
+      material: { ambient: 0.5, diffuse: 0.6, shininess: 24, specularColor: [30, 80, 80] },
+      updateTriggers: { getElevationWeight: [state.tech, state.phase], getColorWeight: [state.tech, state.phase] },
+      transitions: reduce ? {} : { elevationScale: 900 },
+      onHover: (info) => showTip(info),
+    }));
+    L.push(new deck.ScatterplotLayer({
+      id: "plants", data: shown, pickable: !hexOn, opacity: hexOn ? 0.35 : 0.95,
+      getPosition: (d) => d.p, getRadius: (d) => 220 * Math.sqrt(Math.max(d.mw || 0.05, 0.05)), radiusMinPixels: hexOn ? 0.6 : 2, radiusMaxPixels: 40,
+      getFillColor: (d) => [...(POINT_RGB[d.tech] || POINT_RGB.other), d.stage === "operating" ? 220 : 255], stroked: !hexOn, lineWidthMinPixels: 1,
+      getLineColor: (d) => (d.stage === "operating" ? [0, 26, 33, 200] : [255, 255, 255, 230]),
+      updateTriggers: { getFillColor: [state.tech, state.phase] },
+      onHover: (info) => showTip(info),
+    }));
+    if (subs) L.push(new deck.ScatterplotLayer({
+      id: "subs", data: subs, visible: state.layers.substations, getPosition: (d) => [d.lon, d.lat],
+      getRadius: (d) => (d.max_voltage_kv >= 220 ? 4200 : 2400), radiusScale: pulse, radiusMinPixels: 1.6,
+      getFillColor: (d) => (d.max_voltage_kv >= 220 ? [255, 200, 87, 235] : [255, 228, 160, 180]),
+    }));
+    return L;
+  }
+
   function showTip(info) {
+    const tip0 = $("tip");
+    const o = info && info.object;
+    if (o && (o.points || o.p || o.elevationValue != null)) {
+      hover = null;
+      if (o.p) {
+        tip0.innerHTML = `<b>${esc(o.label || TECH_NAME[o.tech] || "Anlage")}</b><span>Technologie<em>${esc(TECH_NAME[o.tech] || o.tech)}</em></span><span>Leistung<em>${o.mw ? nf(o.mw, o.mw < 10 ? 2 : 0) + " MW" : "–"}</em></span><span>Stufe<em>${esc(STAGE_LABEL[o.stage] || o.stage)}</em></span>${o.detail ? `<span>Ort<em>${esc(o.detail)}</em></span>` : ""}<span>Quelle<em>${esc(SOURCE_NAME[o.src] || o.src)}</em></span>`;
+      } else {
+        const pts = o.points ? o.points.map((x) => x.source || x) : null;
+        const mw = o.elevationValue != null ? o.elevationValue : pts.reduce((a, d) => a + (d.mw || 0), 0);
+        const n = o.count != null ? o.count : pts ? pts.length : 0;
+        tip0.innerHTML = `<b>${mw >= 1000 ? gw(mw) : nf(mw) + " MW"} in dieser Wabe</b><span>Einträge<em>${nf(n)}</em></span><span>Filter<em>${TECH_LABEL[state.tech]} · ${PHASE_LABEL[state.phase]}</em></span><span style="margin-top:4px">Hineinzoomen<em>zeigt jede Anlage</em></span>`;
+      }
+      tip0.style.left = Math.min(info.x + 16, innerWidth - 300) + "px";
+      tip0.style.top = Math.max(info.y - 10, 70) + "px";
+      tip0.hidden = false;
+      return;
+    }
+    if (plants) { tip0.hidden = true; return; }
     const tip = $("tip");
     const f = info && info.object;
     const key = f ? f.properties.key : null;
@@ -155,6 +217,21 @@
     const dur = reduce ? 0 : 2400;
     flyUntil = performance.now() + dur;
     deckgl.setProps({ initialViewState: { ...target, transitionDuration: dur, transitionInterpolator: new deck.FlyToInterpolator({ speed: 1.4 }) } });
+  }
+
+  function zoomBy(d) {
+    if (!deckgl) return;
+    userMoved = true;
+    // zoom towards the middle of the free map area (right of the story box on wide screens)
+    let c = [vs.longitude, vs.latitude];
+    try {
+      const vp = deckgl.getViewports()[0];
+      const x = mobile() ? innerWidth / 2 : (innerWidth + 500) / 2;
+      const y = mobile() ? innerHeight * 0.65 : innerHeight / 2;
+      if (d > 0) c = vp.unproject([x, y]);
+    } catch (e) { /* keep centre */ }
+    vs = { ...vs, longitude: c[0], latitude: c[1], zoom: Math.max(3, Math.min(12, vs.zoom + d)), transitionDuration: reduce ? 0 : 600, transitionInterpolator: new deck.FlyToInterpolator() };
+    deckgl.setProps({ initialViewState: vs });
   }
 
   function loop(t) {
@@ -181,6 +258,8 @@
         controller: { scrollZoom: false, dragRotate: true, touchRotate: true, doubleClickZoom: true, keyboard: false },
         onViewStateChange: ({ viewState, interactionState }) => {
           vs = viewState;
+          const band = vs.zoom < 5 ? 0 : vs.zoom < 7 ? 1 : 2;
+          if (band !== zoomBand) { zoomBand = band; redraw(); }
           if (interactionState && (interactionState.isDragging || interactionState.isPanning || interactionState.isRotating)) userMoved = true;
           return viewState;
         },
@@ -201,16 +280,25 @@
     const tg = [["substations", "Umspannwerke", "#FFC857", subs], ["natura", "Natura 2000", "#6EE78C", natura]];
     $("layer-toggles").innerHTML = tg.map(([k, l, c, d]) => `<button type="button" data-k="${k}" aria-pressed="${state.layers[k]}" ${d ? "" : "disabled title=\"folgt mit dem nächsten Datenexport\""} style="color:${c}"><i style="background:${c}"></i><span style="color:#fff">${l}</span></button>`).join("");
     const r = TECH_RGB[state.tech];
+    if (plants) {
+      const dots = [["wind", "Wind"], ["solar", "PV"], ["storage", "Batterie"], ["storage_pumped", "Pumpspeicher"], ["hydro", "Wasserkraft"]]
+        .map(([k, l]) => `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:10px"><i style="width:9px;height:9px;border-radius:50%;background:rgb(${POINT_RGB[k].join(",")})"></i>${l}</span>`).join("");
+      $("map-legend").innerHTML = `<b>${PHASE_LABEL[state.phase]} · ${TECH_LABEL[state.tech]} · ${nf(shown.length)} Einträge</b><div style="margin:6px 0">${dots}</div><div>Säulen: Summe der MW je Wabe. Hineinzoomen zeigt jede einzelne Anlage, Pipeline-Projekte mit weißem Rand. DE: Anlagen ab 100 kW mit Koordinaten (MaStR). AT, IT: gebaute Anlagen aus OpenStreetMap, Pipeline je Gemeinde.</div>`;
+      return;
+    }
     $("map-legend").innerHTML = `<b>${PHASE_LABEL[state.phase]} · ${TECH_LABEL[state.tech]}</b><div class="ramp" style="background:linear-gradient(90deg,rgb(16,60,72),rgb(${r.join(",")}))"></div><div class="ends"><span>wenig MW</span><span>viel MW</span></div><div style="margin-top:6px">Säulenhöhe: Quadratwurzel der MW. ${regionMode ? "Je Region." : "Je Land, Regionen folgen mit dem nächsten Datenexport."} ${state.phase === "operating" ? "In Betrieb nur für Deutschland." : "Italien: Anschlussanträge, DE und AT: Genehmigungen."}</div>`;
   }
   function setState(patch, fromUser) {
     Object.assign(state, patch);
+    filterPoints();
     if (patch.layers) state.layers = { ...state.layers, ...patch.layers };
     renderHud();
     redraw();
     if (fromUser) userMoved = true;
   }
   function bindHud() {
+    $("zoom-in").addEventListener("click", () => zoomBy(1));
+    $("zoom-out").addEventListener("click", () => zoomBy(-1));
     $("tech-pills").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setState({ tech: b.dataset.k }, true); });
     $("phase-pills").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setState({ phase: b.dataset.k }, true); });
     $("layer-toggles").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) setState({ layers: { [b.dataset.k]: !state.layers[b.dataset.k] } }, true); });
@@ -266,7 +354,7 @@
         ${subs || natura ? `<p>${nf(subsN)} Umspannwerke ab 110 kV leuchten gelb, ${nf(natN)} Natura-2000-Gebiete grün. Viel Pipeline bei wenig Netz heißt Wartezeit, Schutzgebiete sind für Wind meist ausgeschlossen.</p>` : `<p>Umspannwerke ab 110 kV und Natura-2000-Schutzgebiete kommen mit dem nächsten Datenexport auf die Karte. Viel Pipeline bei wenig Netz heißt Wartezeit, Schutzgebiete sind für Wind meist ausgeschlossen.</p>`}` },
       { view: "all", st: {}, html: `
         <p class="kicker">Selbst erkunden</p><h2>Die Karte gehört Ihnen</h2>
-        <p>Oben rechts Technologie und Phase wählen, Ebenen ein- und ausschalten. Karte ziehen zum Verschieben, mit Strg oder rechter Maustaste drehen und kippen, Doppelklick zum Zoomen. Über eine Säule fahren zeigt die Stufen.</p>` },
+        <p>Oben rechts Technologie und Phase wählen, Ebenen ein- und ausschalten. Karte ziehen zum Verschieben, mit Strg oder rechter Maustaste drehen und kippen, Mit + und − oder Doppelklick hineinzoomen: Dann erscheint jede einzelne Anlage. Über eine Säule oder einen Punkt fahren zeigt Details.</p>` },
     ];
   }
 
@@ -383,10 +471,14 @@
 
   // ---------- start ----------
   (async () => {
-    const [st, meta, countries, regions, spreads, devs, sub, nat] = await Promise.all([
+    const [st, meta, countries, regions, spreads, devs, sub, nat, pl] = await Promise.all([
       load("gold_pipeline_stages.json"), load("meta.json"), load("countries.geojson"), load("regions.geojson"),
-      load("gold_price_spreads.json"), load("gold_developers.json"), load("substations.json"), load("natura_sites.json"),
+      load("gold_price_spreads.json"), load("gold_developers.json"), load("substations.json"), load("natura_sites.json"), load("plants.json"),
     ]);
+    if (pl && pl.rows && pl.rows.length) {
+      plants = pl.rows.map((r) => ({ p: [r[0], r[1]], mw: r[2], tech: pl.tech[r[3]], stage: pl.stage[r[4]], country: pl.country[r[5]], src: pl.source[r[6]], label: r[7], detail: r[8] }));
+      filterPoints();
+    }
     if (!st) {
       $("steps").innerHTML = `<div class="step"><div class="box"><p>Daten konnten nicht geladen werden. Die Seite muss über einen Webserver laufen (siehe website/README.md).</p></div></div>`;
       return;

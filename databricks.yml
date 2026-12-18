@@ -64,6 +64,11 @@ resources:
             - task_key: gold_countries
           notebook_task:
             notebook_path: ./notebooks/11_gold_context.py
+        - task_key: gold_map_points
+          depends_on:
+            - task_key: gold_context
+          notebook_task:
+            notebook_path: ./notebooks/12_gold_map_points.py
 
 targets:
   dev:

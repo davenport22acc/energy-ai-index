@@ -77,6 +77,31 @@ for cc, elements in subs.items():
     with open(f"{ctx}/substations_{cc}.json", "w", encoding="utf-8") as f:
         json.dump({"version": 0.6, "elements": elements}, f, ensure_ascii=False)
 
+# OpenStreetMap municipalities and plants for Austria and Italy.
+def rel(i, name, lon, lat, ref):
+    return {"type": "relation", "id": i, "center": {"lat": lat, "lon": lon}, "tags": {"boundary": "administrative", "admin_level": "8", "name": name, "ref": ref}}
+
+
+def plant(i, lon, lat, source, output, name=None, kind="plant"):
+    if kind == "turbine":
+        return {"type": "node", "id": i, "lat": lat, "lon": lon, "tags": {"power": "generator", "generator:source": source, "generator:output:electricity": output}}
+    return {"type": "way", "id": i, "center": {"lat": lat, "lon": lon}, "tags": {"power": "plant", "plant:source": source, "plant:output:electricity": output, **({"name": name} if name else {})}}
+
+
+osm = {
+    "AT": ([rel(101, "Dürnkrut", 16.85, 48.47, "30813"), rel(102, "Jedenspeigen", 16.87, 48.50, "30815"), rel(103, "Höflein", 16.78, 48.05, "30713"),
+            rel(104, "Bruck an der Leitha", 16.78, 48.02, "30703")],
+           [plant(201, 16.80, 48.40, "wind", "3 MW", kind="turbine"), plant(202, 16.50, 48.10, "solar", "12.5 MW", "Solarpark Test"),
+            plant(203, 16.80, 48.41, "wind", "30 MW", "Windpark Test"), plant(204, 15.00, 47.80, "hydro", "45 MW", "Kraftwerk Test")]),
+    "IT": ([rel(111, "Brindisi", 17.94, 40.63, "074001"), rel(112, "Cerignola", 15.90, 41.27, "071020")],
+           [plant(211, 15.80, 41.20, "wind", "2300 kW", kind="turbine"), plant(212, 17.90, 40.60, "solar", "yes", "Parco Solare Test")]),
+}
+for cc, (muns, plants) in osm.items():
+    with open(f"{ctx}/osm_municipalities_{cc}.json", "w", encoding="utf-8") as f:
+        json.dump({"elements": muns}, f, ensure_ascii=False)
+    with open(f"{ctx}/osm_plants_{cc}.json", "w", encoding="utf-8") as f:
+        json.dump({"elements": plants}, f, ensure_ascii=False)
+
 # Prices: 48 hourly values from 1 Dec 2026 00:00 UTC. A midday dip (negative in Germany) and an evening peak.
 ZONES = ["DE-LU", "AT", "IT-North", "IT-Centre-North", "IT-Centre-South", "IT-South", "IT-Calabria", "IT-Sicily", "IT-Sardinia"]
 start = datetime(2026, 12, 1, tzinfo=timezone.utc)

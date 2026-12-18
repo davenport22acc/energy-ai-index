@@ -12,6 +12,7 @@ Die Seite liest die Gold-Exporte aus `data/`. Fehlt eine Datei, blendet sie den 
 | `countries.geojson` | liegt bei (Natural Earth) | Länderumrisse, solange keine Regionen da sind |
 | `regions.geojson` | 11 | 3D-Säulen je Region statt je Land (braucht den vollen `gold_pipeline_stages.json` mit Regionen) |
 | `substations.json`, `natura_sites.json` | 11 | Kartenebenen Umspannwerke und Natura 2000 |
+| `plants.json` | 12 | Jede Anlage als Punkt: DE aus dem MaStR (ab 100 kW, eigene Koordinaten), AT und IT gebaute Anlagen aus OpenStreetMap, Pipeline je Gemeinde (UVP, Terna). Weit weg 3D-Waben, nah einzelne Punkte |
 | `gold_price_spreads.json` | 11 | Batterie-Marge (nur Preiszonen mit CC BY) |
 | `gold_developers.json` | 03 | Wer macht was |
 | `meta.json` | von Hand | Stand der Daten, z. B. `{"as_of": "2026-12-15"}` |

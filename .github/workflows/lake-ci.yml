@@ -66,6 +66,7 @@ jobs:
             python scripts/run_notebook.py notebooks/09_bronze_prices.py --param PRICE_DIR='"fixtures/prices"' --param LOAD_DATE='"20261203"'
             python scripts/run_notebook.py notebooks/10_silver_context.py
             python scripts/run_notebook.py notebooks/11_gold_context.py
+            python scripts/run_notebook.py notebooks/12_gold_map_points.py --param MAP_MIN_KW=1000
           done
       - name: Check lake
         run: python tests/check_lake.py
