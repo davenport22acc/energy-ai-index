@@ -1,6 +1,6 @@
 # Website: Energy Pipeline Radar
 
-Statische Seite ohne Build-Schritt: `index.html`, `style.css`, `app.js`. Leaflet und die Schrift Inter liegen in `vendor/`, die Seite lädt nichts von fremden Servern.
+Statische Seite ohne Build-Schritt: `index.html`, `style.css`, `app.js`. Oben eine 3D-Karte (deck.gl, WebGL) mit einer Scroll-Tour durch die drei Länder, darunter die Detailabschnitte. deck.gl, die Ländergrenzen (Natural Earth) und die Schrift Inter liegen in `vendor/` und `data/`, die Seite lädt nichts von fremden Servern.
 
 ## Daten
 
@@ -9,7 +9,9 @@ Die Seite liest die Gold-Exporte aus `data/`. Fehlt eine Datei, blendet sie den 
 | Datei | Notebook | Abschnitt |
 | --- | --- | --- |
 | `gold_pipeline_stages.json` | 07 | Kennzahlen, Pipeline nach Stufe (Pflicht) |
-| `gold_region_context.json`, `regions.geojson` | 11 | Karte der Regionen |
+| `countries.geojson` | liegt bei (Natural Earth) | Länderumrisse, solange keine Regionen da sind |
+| `regions.geojson` | 11 | 3D-Säulen je Region statt je Land (braucht den vollen `gold_pipeline_stages.json` mit Regionen) |
+| `substations.json`, `natura_sites.json` | 11 | Kartenebenen Umspannwerke und Natura 2000 |
 | `gold_price_spreads.json` | 11 | Batterie-Marge (nur Preiszonen mit CC BY) |
 | `gold_developers.json` | 03 | Wer macht was |
 | `meta.json` | von Hand | Stand der Daten, z. B. `{"as_of": "2026-12-15"}` |

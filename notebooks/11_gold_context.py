@@ -264,6 +264,18 @@ for t in ["gold_region_context", "gold_price_spreads"]:
     with open(f"{export_dir}/{t}.json", "w", encoding="utf-8") as f:
         json.dump(rows, f, ensure_ascii=False, default=str)
     print(f"{export_dir}/{t}.json: {len(rows)} rows")
+# Points for the 3D map: substations from 110 kV and protected sites (centre points only).
+points = {
+    "substations.json": read_table("silver_substations").where("max_voltage_kv >= 110 AND lat IS NOT NULL")
+        .select("country", F.round("lon", 4).alias("lon"), F.round("lat", 4).alias("lat"), "max_voltage_kv", "name", "operator"),
+    "natura_sites.json": read_table("silver_natura2000_sites").where("lat IS NOT NULL")
+        .select("country", "site_code", "site_name", "site_type", F.round("lon", 4).alias("lon"), F.round("lat", 4).alias("lat"), "land_area_ha"),
+}
+for name, df in points.items():
+    rows = [r.asDict() for r in df.collect()]
+    with open(f"{export_dir}/{name}", "w", encoding="utf-8") as f:
+        json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"{export_dir}/{name}: {len(rows)} points")
 # Region outlines for the map, simplified enough for a web page (GISCO 1:20 Million).
 geo = {"type": "FeatureCollection", "features": [
     {"type": "Feature", "properties": {"region_key": r["region_key"], "country": r["country"], "name": r["region_name"]},
