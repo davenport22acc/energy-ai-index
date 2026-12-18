@@ -36,14 +36,14 @@ def unit(uid, status, kw, state, op, **extra):
 
 def build(month: int) -> dict[str, bytes]:
     wind = [
-        unit("W1", "35", "4200", "1402", "ABR1", Lage="888", Inbetriebnahmedatum="2020-05-01"),
-        unit("W2", "35" if month == 2 else "31", "5600", "1401", "ABR1", Lage="888",
+        unit("W1", "35", "4200", "1402", "ABR1", Lage="888", Inbetriebnahmedatum="2020-05-01", Breitengrad="53.1", Laengengrad="8.4"),
+        unit("W2", "35" if month == 2 else "31", "5600", "1401", "ABR1", Lage="888", Breitengrad="52.1", Laengengrad="14.2",
              GeplantesInbetriebnahmedatum="2026-11-15", GenMastrNummer="G1",
              **({"Inbetriebnahmedatum": "2026-11-20"} if month == 2 else {})),
     ]
-    wind2 = [unit("W3", "31", "6000", "1402", "ABR2", Lage="888", GenMastrNummer="G2")]
+    wind2 = [unit("W3", "31", "6000", "1402", "ABR2", Lage="888", GenMastrNummer="G2", Breitengrad="53.0", Laengengrad="8.5")]
     solar = [unit("S1", "35", "12000", "1400", "ABR2")] + ([unit("S2", "31", "800", "1400", "ABR3")] if month == 1 else [])
-    storage = [unit("B1", "31", "100000", "1401", "ABR1", Technologie="524", Batterietechnologie="Lithium")]
+    storage = [unit("B1", "31", "100000", "1401", "ABR1", Technologie="524", Batterietechnologie="Lithium", Breitengrad="52.3", Laengengrad="14.5")]
     if month == 2:
         storage.append(unit("B2", "31", "50000", "1400", "ABR2", Technologie="524"))
     storage.append(unit("P1", "35", "1060000", "1400", "ABR2", Technologie="525"))

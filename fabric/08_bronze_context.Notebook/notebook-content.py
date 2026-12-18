@@ -20,6 +20,8 @@
 # | **Natura 2000** (EEA, tabular release) | every protected site with type, area and centre point | EEA standard re-use, credit the EEA | `bronze_natura2000_sites` |
 # | **OpenStreetMap** (Overpass API) | substations with a voltage tag, centre point, operator | ODbL, credit "© OpenStreetMap contributors" | `bronze_osm_substations` |
 # | **GISCO NUTS 2024** (Eurostat) | region outlines, NUTS levels 1 and 2 | © EuroGeographics for the boundaries | `bronze_nuts_regions` |
+# | **OpenStreetMap** (Overpass API) | municipalities (centre point) in AT and IT, to place UVP projects and Terna requests | ODbL | `bronze_osm_municipalities` |
+# | **OpenStreetMap** (Overpass API) | power plants and single wind turbines in AT and IT, the built plants that no register lists with coordinates | ODbL | `bronze_osm_plants` |
 #
 # Only Austria, Germany and Italy are kept. All fields as text, one partition per `load_date`.
 # `CONTEXT_DIR` points to saved answers (tests).
@@ -27,7 +29,7 @@
 # PARAMETERS CELL ********************
 
 LOAD_DATE = ""      # YYYYMMDD of this load, empty = today
-CONTEXT_DIR = ""    # folder with saved answers (natura2000_sites.csv, substations_<CC>.json, nuts_<level>.geojson), empty = live
+CONTEXT_DIR = ""    # folder with saved answers (natura2000_sites.csv, substations_<CC>.json, nuts_<level>.geojson, osm_municipalities_<CC>.json, osm_plants_<CC>.json), empty = live
 NATURA_CSV_URL = "" # direct link to a NATURA2000SITES.csv, empty = newest known EEA release
 COUNTRIES = ["AT", "DE", "IT"]
 
@@ -264,11 +266,12 @@ to_bronze(natura_rows, [k.lower() for k in NATURA_FIELDS] + ["source_file"], "br
 OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 
 
-def substations(cc):
+def overpass(name, cc, body):
+    """One Overpass query for country cc; saved answer `<name>_<cc>.json` in CONTEXT_DIR for tests."""
     if CONTEXT_DIR:
-        with open(f"{CONTEXT_DIR}/substations_{cc}.json", encoding="utf-8") as f:
+        with open(f"{CONTEXT_DIR}/{name}_{cc}.json", encoding="utf-8") as f:
             return json.load(f)
-    query = f'[out:json][timeout:900];area["ISO3166-1"="{cc}"][admin_level=2]->.a;nwr["power"="substation"]["voltage"](area.a);out center tags;'
+    query = f'[out:json][timeout:900];area["ISO3166-1"="{cc}"][admin_level=2]->.a;{body}'
     for attempt in range(6):
         url = OVERPASS[attempt % len(OVERPASS)]
         try:
@@ -276,12 +279,17 @@ def substations(cc):
             if r.status_code in (429, 504):
                 raise requests.RequestException(f"HTTP {r.status_code}")
             r.raise_for_status()
-            save_raw("osm", f"substations_{cc}_{LOAD_DATE}.json", r.text)
+            save_raw("osm", f"{name}_{cc}_{LOAD_DATE}.json", r.text)
+            time.sleep(30)  # be gentle with the public Overpass servers
             return r.json()
         except requests.RequestException as exc:
-            print(f"{cc} {url} attempt {attempt + 1}: {exc}")
+            print(f"{name} {cc} {url} attempt {attempt + 1}: {exc}")
             time.sleep(60 * (attempt + 1))
-    raise RuntimeError(f"Overpass API not reachable for {cc}")
+    raise RuntimeError(f"Overpass API not reachable for {name} {cc}")
+
+
+def substations(cc):
+    return overpass("substations", cc, 'nwr["power"="substation"]["voltage"](area.a);out center tags;')
 
 
 SUB_FIELDS = ["country", "osm_type", "osm_id", "lat", "lon", "voltage", "name", "operator", "substation", "ref"]
@@ -293,8 +301,6 @@ for cc in COUNTRIES:
         sub_rows.append([cc, e.get("type"), e.get("id"), centre.get("lat"), centre.get("lon"), tags.get("voltage"),
                          tags.get("name"), tags.get("operator"), tags.get("substation"), tags.get("ref")])
     print(f"{cc}: {len(elements):,} substations with a voltage tag")
-    if not CONTEXT_DIR:
-        time.sleep(30)  # be gentle with the public Overpass servers
 to_bronze(sub_rows, SUB_FIELDS, "bronze_osm_substations")
 
 # METADATA ********************
@@ -336,6 +342,47 @@ for level in (1, 2):
         if cc in COUNTRIES:
             nuts_rows.append([p.get("NUTS_ID"), level, cc, p.get("NAME_LATN") or p.get("NUTS_NAME"), json.dumps(feat["geometry"])])
 to_bronze(nuts_rows, NUTS_FIELDS, "bronze_nuts_regions")
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# MARKDOWN ********************
+
+# ## Municipalities and built plants from OpenStreetMap (Austria, Italy)
+#
+# Germany has the MaStR with coordinates per unit. Austria and Italy have no public register with coordinates,
+# so built plants come from OpenStreetMap: every `power=plant` and every single wind turbine
+# (`power=generator` + `generator:source=wind`). Municipalities give UVP projects and Terna requests a place.
+
+# CELL ********************
+
+MAP_COUNTRIES = ["AT", "IT"]
+MUN_FIELDS = ["country", "osm_ref", "name", "ref", "lat", "lon"]
+PLANT_FIELDS = ["country", "osm_ref", "kind", "lat", "lon", "source", "method", "output", "name", "operator", "start_date"]
+mun_rows, plant_rows = [], []
+for cc in MAP_COUNTRIES:
+    muns = overpass("osm_municipalities", cc, 'rel["boundary"="administrative"]["admin_level"="8"](area.a);out center tags;').get("elements", [])
+    for e in muns:
+        t, c = e.get("tags", {}), e.get("center") or e
+        mun_rows.append([cc, f"{e.get('type')}/{e.get('id')}", t.get("name"), t.get("ref:at:gkz") or t.get("ref:ISTAT") or t.get("ref"), c.get("lat"), c.get("lon")])
+    plants = overpass("osm_plants", cc, 'nwr["power"="plant"](area.a);out center tags;node["power"="generator"]["generator:source"="wind"](area.a);out tags;').get("elements", [])
+    for e in plants:
+        t, c = e.get("tags", {}), e.get("center") or e
+        turbine = t.get("power") == "generator"
+        plant_rows.append([
+            cc, f"{e.get('type')}/{e.get('id')}", "turbine" if turbine else "plant", c.get("lat"), c.get("lon"),
+            t.get("generator:source") if turbine else t.get("plant:source"),
+            t.get("generator:method") if turbine else t.get("plant:method"),
+            t.get("generator:output:electricity") if turbine else t.get("plant:output:electricity"),
+            t.get("name"), t.get("operator"), t.get("start_date"),
+        ])
+    print(f"{cc}: {len(muns):,} municipalities, {len(plants):,} plants and turbines")
+to_bronze(mun_rows, MUN_FIELDS, "bronze_osm_municipalities")
+to_bronze(plant_rows, PLANT_FIELDS, "bronze_osm_plants")
 
 # METADATA ********************
 

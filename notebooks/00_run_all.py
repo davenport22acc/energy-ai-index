@@ -2,14 +2,15 @@
 # MAGIC %md
 # MAGIC # 00 Run all: every notebook in order, all countries and context layers up to gold
 # MAGIC
-# MAGIC One click: **Run all**. Runs 01 to 11 one after the other and stops at the first error.
+# MAGIC One click: **Run all**. Runs 01 to 12 one after the other and stops at the first error.
 # MAGIC
 # MAGIC - DE: 01 Bronze, 02 Silver, 03 Gold (MaStR, full data)
 # MAGIC - IT: 04 Bronze (Terna)
 # MAGIC - AT: 05 Bronze (UVP database)
 # MAGIC - AT and IT: 06 Silver
 # MAGIC - all three countries: 07 Gold
-# MAGIC - context: 08 Bronze (Natura 2000, substations, regions), 09 Bronze (prices), 10 Silver, 11 Gold
+# MAGIC - context: 08 Bronze (Natura 2000, substations, regions, OSM plants), 09 Bronze (prices), 10 Silver, 11 Gold
+# MAGIC - map: 12 Gold, every plant and project as a point
 # MAGIC
 # MAGIC If a MaStR export zip already sits in the files volume, the newest one is reused, so the one-hour download is skipped.
 # MAGIC Databricks only. In Fabric, run the notebooks one by one.
@@ -18,7 +19,7 @@
 
 # PARAMETERS
 SKIP_DE = False   # True = skip 01 to 03 (MaStR already loaded in full)
-ONLY_CONTEXT = False  # True = run only 08 to 11 (context layers and prices)
+ONLY_CONTEXT = False  # True = run only 08 to 12 (context layers, prices, map points)
 
 # COMMAND ----------
 
@@ -46,6 +47,7 @@ steps = [
     ("09_bronze_prices", {}),
     ("10_silver_context", {}),
     ("11_gold_context", {}),
+    ("12_gold_map_points", {}),
 ]
 if ONLY_CONTEXT:
     steps = steps[7:]
