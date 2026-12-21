@@ -162,6 +162,18 @@ def save_raw(sub, name, content):
         f.write(content)
 
 
+FAILED = []
+
+
+def attempt(label, fn):
+    """Run one source; a failure is reported at the end and does not stop the other sources."""
+    try:
+        fn()
+    except Exception as exc:  # noqa: BLE001
+        FAILED.append(f"{label}: {type(exc).__name__}: {exc}")
+        print(f"FAILED {label}: {exc}")
+
+
 def to_bronze(rows, fields, table):
     df = spark.createDataFrame([[None if v is None else str(v) for v in r] for r in rows], ",".join(f"{k} string" for k in fields))
     df = df.withColumn("load_date", F.lit(LOAD_DATE))
@@ -202,20 +214,23 @@ def natura_text():
     raise RuntimeError("No Natura 2000 CSV found. Set NATURA_CSV_URL to the NATURA2000SITES.csv of the newest EEA release.")
 
 
-text, natura_source = natura_text()
-dialect = csv.Sniffer().sniff(text[:5000], delimiters=",;\t|")
-reader = csv.DictReader(io.StringIO(text), dialect=dialect)
-reader.fieldnames = [h.strip().upper() for h in reader.fieldnames]
-NATURA_FIELDS = ["COUNTRY_CODE", "SITECODE", "SITENAME", "SITETYPE", "AREAHA", "MARINE_AREA_PERCENTAGE", "LONGITUDE", "LATITUDE"]
-missing = [k for k in NATURA_FIELDS if k not in reader.fieldnames]
-if missing:
-    print("columns not in this release (left empty):", missing)
-natura_rows = [
-    [row.get(k) for k in NATURA_FIELDS] + [natura_source]
-    for row in reader
-    if (row.get("COUNTRY_CODE") or row.get("SITECODE", "")[:2]) in COUNTRIES
-]
-to_bronze(natura_rows, [k.lower() for k in NATURA_FIELDS] + ["source_file"], "bronze_natura2000_sites")
+def load_natura():
+    text, natura_source = natura_text()
+    dialect = csv.Sniffer().sniff(text[:5000], delimiters=",;\t|")
+    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
+    reader.fieldnames = [h.strip().upper() for h in reader.fieldnames]
+    NATURA_FIELDS = ["COUNTRY_CODE", "SITECODE", "SITENAME", "SITETYPE", "AREAHA", "MARINE_AREA_PERCENTAGE", "LONGITUDE", "LATITUDE"]
+    missing = [k for k in NATURA_FIELDS if k not in reader.fieldnames]
+    if missing:
+        print("columns not in this release (left empty):", missing)
+    natura_rows = [
+        [row.get(k) for k in NATURA_FIELDS] + [natura_source]
+        for row in reader
+        if (row.get("COUNTRY_CODE") or row.get("SITECODE", "")[:2]) in COUNTRIES
+    ]
+    to_bronze(natura_rows, [k.lower() for k in NATURA_FIELDS] + ["source_file"], "bronze_natura2000_sites")
+
+attempt("Natura 2000", load_natura)
 
 # COMMAND ----------
 
@@ -235,11 +250,11 @@ def overpass(name, cc, body):
     if CONTEXT_DIR:
         with open(f"{CONTEXT_DIR}/{name}_{cc}.json", encoding="utf-8") as f:
             return json.load(f)
-    query = f'[out:json][timeout:900];area["ISO3166-1"="{cc}"][admin_level=2]->.a;{body}'
-    for attempt in range(6):
-        url = OVERPASS[attempt % len(OVERPASS)]
+    query = f'[out:json][timeout:600];area["ISO3166-1"="{cc}"][admin_level=2]->.a;{body}'
+    for attempt_no in range(3):
+        url = OVERPASS[attempt_no % len(OVERPASS)]
         try:
-            r = requests.post(url, data={"data": query}, headers=UA, timeout=1000)
+            r = requests.post(url, data={"data": query}, headers=UA, timeout=700)
             if r.status_code in (429, 504):
                 raise requests.RequestException(f"HTTP {r.status_code}")
             r.raise_for_status()
@@ -247,8 +262,8 @@ def overpass(name, cc, body):
             time.sleep(30)  # be gentle with the public Overpass servers
             return r.json()
         except requests.RequestException as exc:
-            print(f"{name} {cc} {url} attempt {attempt + 1}: {exc}")
-            time.sleep(60 * (attempt + 1))
+            print(f"{name} {cc} {url} attempt {attempt_no + 1}: {exc}")
+            time.sleep(60 * (attempt_no + 1))
     raise RuntimeError(f"Overpass API not reachable for {name} {cc}")
 
 
@@ -257,15 +272,18 @@ def substations(cc):
 
 
 SUB_FIELDS = ["country", "osm_type", "osm_id", "lat", "lon", "voltage", "name", "operator", "substation", "ref"]
-sub_rows = []
-for cc in COUNTRIES:
-    elements = substations(cc).get("elements", [])
-    for e in elements:
-        tags, centre = e.get("tags", {}), e.get("center") or e
-        sub_rows.append([cc, e.get("type"), e.get("id"), centre.get("lat"), centre.get("lon"), tags.get("voltage"),
-                         tags.get("name"), tags.get("operator"), tags.get("substation"), tags.get("ref")])
-    print(f"{cc}: {len(elements):,} substations with a voltage tag")
-to_bronze(sub_rows, SUB_FIELDS, "bronze_osm_substations")
+def load_substations():
+    sub_rows = []
+    for cc in COUNTRIES:
+        elements = substations(cc).get("elements", [])
+        for e in elements:
+            tags, centre = e.get("tags", {}), e.get("center") or e
+            sub_rows.append([cc, e.get("type"), e.get("id"), centre.get("lat"), centre.get("lon"), tags.get("voltage"),
+                             tags.get("name"), tags.get("operator"), tags.get("substation"), tags.get("ref")])
+        print(f"{cc}: {len(elements):,} substations with a voltage tag")
+    to_bronze(sub_rows, SUB_FIELDS, "bronze_osm_substations")
+
+attempt("OSM substations", load_substations)
 
 # COMMAND ----------
 
@@ -292,14 +310,17 @@ def nuts(level):
 
 
 NUTS_FIELDS = ["nuts_id", "level", "country", "name", "geometry"]
-nuts_rows = []
-for level in (1, 2):
-    for feat in nuts(level)["features"]:
-        p = feat["properties"]
-        cc = p.get("CNTR_CODE") or p.get("NUTS_ID", "")[:2]
-        if cc in COUNTRIES:
-            nuts_rows.append([p.get("NUTS_ID"), level, cc, p.get("NAME_LATN") or p.get("NUTS_NAME"), json.dumps(feat["geometry"])])
-to_bronze(nuts_rows, NUTS_FIELDS, "bronze_nuts_regions")
+def load_nuts():
+    nuts_rows = []
+    for level in (1, 2):
+        for feat in nuts(level)["features"]:
+            p = feat["properties"]
+            cc = p.get("CNTR_CODE") or p.get("NUTS_ID", "")[:2]
+            if cc in COUNTRIES:
+                nuts_rows.append([p.get("NUTS_ID"), level, cc, p.get("NAME_LATN") or p.get("NUTS_NAME"), json.dumps(feat["geometry"])])
+    to_bronze(nuts_rows, NUTS_FIELDS, "bronze_nuts_regions")
+
+attempt("GISCO NUTS regions", load_nuts)
 
 # COMMAND ----------
 
@@ -312,26 +333,45 @@ to_bronze(nuts_rows, NUTS_FIELDS, "bronze_nuts_regions")
 
 # COMMAND ----------
 
-MAP_COUNTRIES = ["AT", "IT"]
-MUN_FIELDS = ["country", "osm_ref", "name", "ref", "lat", "lon"]
-PLANT_FIELDS = ["country", "osm_ref", "kind", "lat", "lon", "source", "method", "output", "name", "operator", "start_date"]
-mun_rows, plant_rows = [], []
-for cc in MAP_COUNTRIES:
-    muns = overpass("osm_municipalities", cc, 'rel["boundary"="administrative"]["admin_level"="8"](area.a);out center tags;').get("elements", [])
-    for e in muns:
-        t, c = e.get("tags", {}), e.get("center") or e
-        mun_rows.append([cc, f"{e.get('type')}/{e.get('id')}", t.get("name"), t.get("ref:at:gkz") or t.get("ref:ISTAT") or t.get("ref"), c.get("lat"), c.get("lon")])
-    plants = overpass("osm_plants", cc, 'nwr["power"="plant"](area.a);out center tags;node["power"="generator"]["generator:source"="wind"](area.a);out tags;').get("elements", [])
-    for e in plants:
-        t, c = e.get("tags", {}), e.get("center") or e
-        turbine = t.get("power") == "generator"
-        plant_rows.append([
-            cc, f"{e.get('type')}/{e.get('id')}", "turbine" if turbine else "plant", c.get("lat"), c.get("lon"),
-            t.get("generator:source") if turbine else t.get("plant:source"),
-            t.get("generator:method") if turbine else t.get("plant:method"),
-            t.get("generator:output:electricity") if turbine else t.get("plant:output:electricity"),
-            t.get("name"), t.get("operator"), t.get("start_date"),
-        ])
-    print(f"{cc}: {len(muns):,} municipalities, {len(plants):,} plants and turbines")
-to_bronze(mun_rows, MUN_FIELDS, "bronze_osm_municipalities")
-to_bronze(plant_rows, PLANT_FIELDS, "bronze_osm_plants")
+def load_osm():
+    MAP_COUNTRIES = ["AT", "IT"]
+    MUN_FIELDS = ["country", "osm_ref", "name", "ref", "lat", "lon"]
+    PLANT_FIELDS = ["country", "osm_ref", "kind", "lat", "lon", "source", "method", "output", "name", "operator", "start_date"]
+    mun_rows, plant_rows = [], []
+    for cc in MAP_COUNTRIES:
+        muns = overpass("osm_municipalities", cc, 'rel["boundary"="administrative"]["admin_level"="8"](area.a);out center tags;').get("elements", [])
+        for e in muns:
+            t, c = e.get("tags", {}), e.get("center") or e
+            mun_rows.append([cc, f"{e.get('type')}/{e.get('id')}", t.get("name"), t.get("ref:at:gkz") or t.get("ref:ISTAT") or t.get("ref"), c.get("lat"), c.get("lon")])
+        plants = overpass("osm_plants", cc, 'nwr["power"="plant"](area.a);out center tags;node["power"="generator"]["generator:source"="wind"](area.a);out tags;').get("elements", [])
+        for e in plants:
+            t, c = e.get("tags", {}), e.get("center") or e
+            turbine = t.get("power") == "generator"
+            plant_rows.append([
+                cc, f"{e.get('type')}/{e.get('id')}", "turbine" if turbine else "plant", c.get("lat"), c.get("lon"),
+                t.get("generator:source") if turbine else t.get("plant:source"),
+                t.get("generator:method") if turbine else t.get("plant:method"),
+                t.get("generator:output:electricity") if turbine else t.get("plant:output:electricity"),
+                t.get("name"), t.get("operator"), t.get("start_date"),
+            ])
+        print(f"{cc}: {len(muns):,} municipalities, {len(plants):,} plants and turbines")
+    to_bronze(mun_rows, MUN_FIELDS, "bronze_osm_municipalities")
+    to_bronze(plant_rows, PLANT_FIELDS, "bronze_osm_plants")
+
+attempt("OSM municipalities and plants (AT, IT)", load_osm)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Summary
+
+# COMMAND ----------
+
+if FAILED:
+    print("Sources that failed (the others were loaded):")
+    for f in FAILED:
+        print("  " + f)
+    if len(FAILED) == 4:
+        raise RuntimeError("All context sources failed: " + " | ".join(FAILED))
+else:
+    print("All context sources loaded.")

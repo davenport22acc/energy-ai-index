@@ -226,27 +226,30 @@ def area_km2(polys):
 
 
 regions = {}
-for r in newest("bronze_nuts_regions").collect():
-    if int(r["level"]) != REGION_LEVEL.get(r["country"]):
-        continue
-    key = region_key(r["name"])
-    polys = polygons(json.loads(r["geometry"]))
-    reg = regions.setdefault(key, {"country": r["country"], "name": NAMES.get(key, r["name"].split("/")[0]), "ids": [], "polys": []})
-    reg["ids"].append(r["nuts_id"])
-    reg["polys"] += polys
+if table_exists("bronze_nuts_regions"):
+    for r in newest("bronze_nuts_regions").collect():
+        if int(r["level"]) != REGION_LEVEL.get(r["country"]):
+            continue
+        key = region_key(r["name"])
+        polys = polygons(json.loads(r["geometry"]))
+        reg = regions.setdefault(key, {"country": r["country"], "name": NAMES.get(key, r["name"].split("/")[0]), "ids": [], "polys": []})
+        reg["ids"].append(r["nuts_id"])
+        reg["polys"] += polys
 
-for reg in regions.values():
-    xs = [pt[0] for p in reg["polys"] for pt in p[0]]
-    ys = [pt[1] for p in reg["polys"] for pt in p[0]]
-    reg["bbox"] = (min(xs), min(ys), max(xs), max(ys))
+    for reg in regions.values():
+        xs = [pt[0] for p in reg["polys"] for pt in p[0]]
+        ys = [pt[1] for p in reg["polys"] for pt in p[0]]
+        reg["bbox"] = (min(xs), min(ys), max(xs), max(ys))
 
-silver_regions = spark.createDataFrame(
-    [[reg["country"], key, reg["name"], ",".join(sorted(reg["ids"])), round(area_km2(reg["polys"]), 1),
-      json.dumps({"type": "MultiPolygon", "coordinates": reg["polys"]})] for key, reg in regions.items()],
-    "country string, region_key string, region_name string, nuts_ids string, area_km2 double, geometry_json string",
-)
-write_table(silver_regions, "silver_regions")
-print(f"silver_regions: {silver_regions.count()} regions")
+    silver_regions = spark.createDataFrame(
+        [[reg["country"], key, reg["name"], ",".join(sorted(reg["ids"])), round(area_km2(reg["polys"]), 1),
+          json.dumps({"type": "MultiPolygon", "coordinates": reg["polys"]})] for key, reg in regions.items()],
+        "country string, region_key string, region_name string, nuts_ids string, area_km2 double, geometry_json string",
+    )
+    write_table(silver_regions, "silver_regions")
+    print(f"silver_regions: {silver_regions.count()} regions")
+else:
+    print("bronze_nuts_regions missing (source failed in 08/09), skipped")
 
 # METADATA ********************
 
@@ -302,21 +305,24 @@ def num(v):
 # CELL ********************
 
 TYPES = {"A": "bird site (SPA)", "B": "habitat site (SCI/SAC)", "C": "bird and habitat site"}
-rows = []
-for r in newest("bronze_natura2000_sites").collect():
-    cc = r["country_code"] or (r["sitecode"] or "")[:2]
-    area, marine = num(r["areaha"]), num(r["marine_area_percentage"]) or 0.0
-    lon, lat = num(r["longitude"]), num(r["latitude"])
-    rows.append([cc, r["sitecode"], r["sitename"], r["sitetype"], TYPES.get(r["sitetype"]), area,
-                 None if area is None else round(area * (1 - min(max(marine, 0), 100) / 100), 1), lon, lat, locate(lon, lat, cc)])
-natura = spark.createDataFrame(
-    rows,
-    "country string, site_code string, site_name string, site_type string, site_type_name string, area_ha double, "
-    "land_area_ha double, lon double, lat double, region_key string",
-).dropDuplicates(["site_code"])
-write_table(natura, "silver_natura2000_sites")
-natura.groupBy("country").agg(F.count("*").alias("sites"), F.round(F.sum("land_area_ha") / 100).alias("land_km2"),
-                              F.sum(F.col("region_key").isNull().cast("int")).alias("no_region")).orderBy("country").show()
+if table_exists("bronze_natura2000_sites"):
+    rows = []  # natura
+    for r in newest("bronze_natura2000_sites").collect():
+        cc = r["country_code"] or (r["sitecode"] or "")[:2]
+        area, marine = num(r["areaha"]), num(r["marine_area_percentage"]) or 0.0
+        lon, lat = num(r["longitude"]), num(r["latitude"])
+        rows.append([cc, r["sitecode"], r["sitename"], r["sitetype"], TYPES.get(r["sitetype"]), area,
+                     None if area is None else round(area * (1 - min(max(marine, 0), 100) / 100), 1), lon, lat, locate(lon, lat, cc)])
+    natura = spark.createDataFrame(
+        rows,
+        "country string, site_code string, site_name string, site_type string, site_type_name string, area_ha double, "
+        "land_area_ha double, lon double, lat double, region_key string",
+    ).dropDuplicates(["site_code"])
+    write_table(natura, "silver_natura2000_sites")
+    natura.groupBy("country").agg(F.count("*").alias("sites"), F.round(F.sum("land_area_ha") / 100).alias("land_km2"),
+                                  F.sum(F.col("region_key").isNull().cast("int")).alias("no_region")).orderBy("country").show()
+else:
+    print("bronze_natura2000_sites missing (source failed in 08/09), skipped")
 
 # METADATA ********************
 
@@ -337,19 +343,22 @@ def max_kv(voltage):
     return round(max(vals) / 1000, 1) if vals else None
 
 
-rows = []
-for r in newest("bronze_osm_substations").collect():
-    lon, lat = num(r["lon"]), num(r["lat"])
-    rows.append([r["country"], f"{r['osm_type']}/{r['osm_id']}", r["name"], r["operator"], r["substation"],
-                 max_kv(r["voltage"]), lon, lat, locate(lon, lat, r["country"])])
-subs = spark.createDataFrame(
-    rows,
-    "country string, osm_ref string, name string, operator string, substation_type string, max_voltage_kv double, "
-    "lon double, lat double, region_key string",
-).dropDuplicates(["osm_ref"])
-write_table(subs, "silver_substations")
-subs.groupBy("country").agg(F.count("*").alias("substations"), F.sum((F.col("max_voltage_kv") >= 110).cast("int")).alias("from_110kv"),
-                            F.sum(F.col("region_key").isNull().cast("int")).alias("no_region")).orderBy("country").show()
+if table_exists("bronze_osm_substations"):
+    rows = []  # substations
+    for r in newest("bronze_osm_substations").collect():
+        lon, lat = num(r["lon"]), num(r["lat"])
+        rows.append([r["country"], f"{r['osm_type']}/{r['osm_id']}", r["name"], r["operator"], r["substation"],
+                     max_kv(r["voltage"]), lon, lat, locate(lon, lat, r["country"])])
+    subs = spark.createDataFrame(
+        rows,
+        "country string, osm_ref string, name string, operator string, substation_type string, max_voltage_kv double, "
+        "lon double, lat double, region_key string",
+    ).dropDuplicates(["osm_ref"])
+    write_table(subs, "silver_substations")
+    subs.groupBy("country").agg(F.count("*").alias("substations"), F.sum((F.col("max_voltage_kv") >= 110).cast("int")).alias("from_110kv"),
+                                F.sum(F.col("region_key").isNull().cast("int")).alias("no_region")).orderBy("country").show()
+else:
+    print("bronze_osm_substations missing (source failed in 08/09), skipped")
 
 # METADATA ********************
 
@@ -364,21 +373,24 @@ subs.groupBy("country").agg(F.count("*").alias("substations"), F.sum((F.col("max
 
 # CELL ********************
 
-prices = (
-    newest("bronze_prices")
-    .select(
-        "zone",
-        F.when(F.col("zone").startswith("IT"), "IT").when(F.col("zone") == "AT", "AT").otherwise("DE").alias("country"),
-        F.timestamp_seconds(F.col("unix_seconds").cast("long")).alias("ts"),
-        F.col("price").cast("double").alias("price_eur_mwh"),
-        "license_info",
+if table_exists("bronze_prices"):
+    prices = (
+        newest("bronze_prices")
+        .select(
+            "zone",
+            F.when(F.col("zone").startswith("IT"), "IT").when(F.col("zone") == "AT", "AT").otherwise("DE").alias("country"),
+            F.timestamp_seconds(F.col("unix_seconds").cast("long")).alias("ts"),
+            F.col("price").cast("double").alias("price_eur_mwh"),
+            "license_info",
+        )
+        .where(F.col("price_eur_mwh").isNotNull())
+        .dropDuplicates(["zone", "ts"])
     )
-    .where(F.col("price_eur_mwh").isNotNull())
-    .dropDuplicates(["zone", "ts"])
-)
-write_table(prices, "silver_prices")
-prices.groupBy("zone").agg(F.count("*").alias("intervals"), F.min("ts").alias("from"), F.max("ts").alias("to"),
-                           F.round(F.avg("price_eur_mwh"), 1).alias("avg_eur_mwh")).orderBy("zone").show(20, False)
+    write_table(prices, "silver_prices")
+    prices.groupBy("zone").agg(F.count("*").alias("intervals"), F.min("ts").alias("from"), F.max("ts").alias("to"),
+                               F.round(F.avg("price_eur_mwh"), 1).alias("avg_eur_mwh")).orderBy("zone").show(20, False)
+else:
+    print("bronze_prices missing (source failed in 08/09), skipped")
 
 # METADATA ********************
 
@@ -455,12 +467,15 @@ if table_exists("bronze_osm_plants"):
 
 # CELL ********************
 
-checks = {
-    "regions in all three countries": silver_regions.select("country").distinct().count() == 3,
-    "most sites placed in a region": natura.where(F.col("region_key").isNull()).count() <= 0.1 * max(1, natura.count()),
-    "most substations placed in a region": subs.where(F.col("region_key").isNull()).count() <= 0.1 * max(1, subs.count()),
-    "no negative areas": silver_regions.where("area_km2 <= 0").count() == 0,
-}
+checks = {}
+if table_exists("silver_regions"):
+    sr = read_table("silver_regions")
+    checks["regions in all three countries"] = sr.select("country").distinct().count() == 3
+    checks["no negative areas"] = sr.where("area_km2 <= 0").count() == 0
+for name, label in [("silver_natura2000_sites", "sites"), ("silver_substations", "substations")]:
+    if table_exists(name):
+        t = read_table(name)
+        checks[f"most {label} placed in a region"] = t.where(F.col("region_key").isNull()).count() <= 0.1 * max(1, t.count())
 for k, ok in checks.items():
     print(("OK   " if ok else "WARN ") + k)
 
