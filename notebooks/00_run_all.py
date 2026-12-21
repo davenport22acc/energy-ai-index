@@ -54,11 +54,28 @@ if ONLY_CONTEXT:
 elif SKIP_DE:
     steps = steps[3:]
 
+CORE = {"01_bronze_mastr", "02_silver_units", "03_gold_pipeline", "04_bronze_it_terna", "05_bronze_at_uvp", "06_silver_at_it", "07_gold_countries"}
+failed = []
 for name, args in steps:
     start = time.time()
     print(f"Start {name} {args or ''}")
-    dbutils.notebook.run(f"./{name}", 0, args)  # noqa: F821 (0 = no timeout)
-    print(f"Done  {name} in {(time.time() - start) / 60:.1f} min")
+    try:
+        dbutils.notebook.run(f"./{name}", 0, args)  # noqa: F821 (0 = no timeout)
+        print(f"Done  {name} in {(time.time() - start) / 60:.1f} min")
+    except Exception as exc:  # noqa: BLE001
+        msg = str(exc).strip().splitlines()
+        failed.append((name, " ".join(msg[-3:])[:600]))
+        print(f"FAILED {name} after {(time.time() - start) / 60:.1f} min")
+        if name in CORE:
+            break  # later notebooks need this one
+
+print()
+if failed:
+    print("Notebooks that failed:")
+    for name, msg in failed:
+        print(f"  {name}: {msg}")
+else:
+    print("All notebooks ran.")
 
 # COMMAND ----------
 

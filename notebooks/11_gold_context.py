@@ -166,43 +166,48 @@ region_key_udf = F.udf(region_key, "string")
 
 # COMMAND ----------
 
-regions = read_table("silver_regions").select("country", "region_key", "region_name", "nuts_ids", "area_km2")
+if table_exists("silver_regions"):
+    regions = read_table("silver_regions").select("country", "region_key", "region_name", "nuts_ids", "area_km2")
 
-natura = (
-    read_table("silver_natura2000_sites").where(F.col("region_key").isNotNull())
-    .groupBy("country", "region_key")
-    .agg(F.count("*").alias("natura_sites"), F.round(F.sum("land_area_ha") / 100, 1).alias("natura_land_km2"))
-)
-subs = (
-    read_table("silver_substations").where(F.col("region_key").isNotNull())
-    .groupBy("country", "region_key")
-    .agg(F.sum((F.col("max_voltage_kv") >= 110).cast("int")).alias("substations_110kv"),
-         F.sum((F.col("max_voltage_kv") >= 220).cast("int")).alias("substations_220kv"))
-)
-ctx = regions.join(natura, ["country", "region_key"], "left").join(subs, ["country", "region_key"], "left").fillna(0, ["natura_sites", "natura_land_km2", "substations_110kv", "substations_220kv"])
-
-if table_exists("gold_pipeline_stages"):
-    pipe = (
-        read_table("gold_pipeline_stages").withColumn("region_key", region_key_udf("region"))
+    EMPTY_N = spark.createDataFrame([], "country string, region_key string, natura_sites long, natura_land_km2 double")
+    EMPTY_S = spark.createDataFrame([], "country string, region_key string, substations_110kv long, substations_220kv long")
+    natura = EMPTY_N if not table_exists("silver_natura2000_sites") else (
+        read_table("silver_natura2000_sites").where(F.col("region_key").isNotNull())
         .groupBy("country", "region_key")
-        .agg(
-            F.round(F.sum(F.when(F.col("stage") != "operating", F.col("mw"))), 1).alias("pipeline_mw"),
-            F.round(F.sum(F.when((F.col("stage") != "operating") & F.col("technology").startswith("storage"), F.col("mw"))), 1).alias("pipeline_storage_mw"),
-            F.round(F.sum(F.when(F.col("stage") == "operating", F.col("mw"))), 1).alias("operating_mw"),
-        )
+        .agg(F.count("*").alias("natura_sites"), F.round(F.sum("land_area_ha") / 100, 1).alias("natura_land_km2"))
     )
-    ctx = ctx.join(pipe, ["country", "region_key"], "left").fillna(0, ["pipeline_mw", "pipeline_storage_mw", "operating_mw"])
-    unmatched = pipe.join(regions, ["country", "region_key"], "left_anti")
-    if unmatched.count():
-        print("pipeline regions without a map region (offshore zones or name variants):")
-        unmatched.show(50, False)
+    subs = EMPTY_S if not table_exists("silver_substations") else (
+        read_table("silver_substations").where(F.col("region_key").isNotNull())
+        .groupBy("country", "region_key")
+        .agg(F.sum((F.col("max_voltage_kv") >= 110).cast("int")).alias("substations_110kv"),
+             F.sum((F.col("max_voltage_kv") >= 220).cast("int")).alias("substations_220kv"))
+    )
+    ctx = regions.join(natura, ["country", "region_key"], "left").join(subs, ["country", "region_key"], "left").fillna(0, ["natura_sites", "natura_land_km2", "substations_110kv", "substations_220kv"])
 
-ctx = (
-    ctx.withColumn("natura_share", F.round(F.least(F.lit(1.0), F.col("natura_land_km2") / F.col("area_km2")), 3))
-    .withColumn("pipeline_mw_per_substation", F.round(F.col("pipeline_mw") / F.when(F.col("substations_110kv") > 0, F.col("substations_110kv")), 1))
-)
-write_table(ctx, "gold_region_context")
-ctx.orderBy("country", "region_name").show(60, False)
+    if table_exists("gold_pipeline_stages"):
+        pipe = (
+            read_table("gold_pipeline_stages").withColumn("region_key", region_key_udf("region"))
+            .groupBy("country", "region_key")
+            .agg(
+                F.round(F.sum(F.when(F.col("stage") != "operating", F.col("mw"))), 1).alias("pipeline_mw"),
+                F.round(F.sum(F.when((F.col("stage") != "operating") & F.col("technology").startswith("storage"), F.col("mw"))), 1).alias("pipeline_storage_mw"),
+                F.round(F.sum(F.when(F.col("stage") == "operating", F.col("mw"))), 1).alias("operating_mw"),
+            )
+        )
+        ctx = ctx.join(pipe, ["country", "region_key"], "left").fillna(0, ["pipeline_mw", "pipeline_storage_mw", "operating_mw"])
+        unmatched = pipe.join(regions, ["country", "region_key"], "left_anti")
+        if unmatched.count():
+            print("pipeline regions without a map region (offshore zones or name variants):")
+            unmatched.show(50, False)
+
+    ctx = (
+        ctx.withColumn("natura_share", F.round(F.least(F.lit(1.0), F.col("natura_land_km2") / F.col("area_km2")), 3))
+        .withColumn("pipeline_mw_per_substation", F.round(F.col("pipeline_mw") / F.when(F.col("substations_110kv") > 0, F.col("substations_110kv")), 1))
+    )
+    write_table(ctx, "gold_region_context")
+    ctx.orderBy("country", "region_name").show(60, False)
+else:
+    print("silver_regions missing (GISCO failed in 08), gold_region_context skipped")
 
 # COMMAND ----------
 
@@ -211,44 +216,47 @@ ctx.orderBy("country", "region_name").show(60, False)
 
 # COMMAND ----------
 
-hourly = (
-    read_table("silver_prices")
-    .withColumn("local", F.from_utc_timestamp("ts", TIMEZONE))
-    .groupBy("zone", "country", F.date_trunc("hour", "local").alias("hour"))
-    .agg(F.avg("price_eur_mwh").alias("price"), F.first("license_info", ignorenulls=True).alias("license_info"))
-    .withColumn("day", F.to_date("hour"))
-)
-by_day = Window.partitionBy("zone", "day")
-daily = (
-    hourly.withColumn("hi", F.row_number().over(by_day.orderBy(F.desc("price"))))
-    .withColumn("lo", F.row_number().over(by_day.orderBy("price")))
-    .groupBy("zone", "country", "day")
-    .agg(
-        F.count("*").alias("hours"),
-        F.avg("price").alias("avg_price"),
-        (F.max("price") - F.min("price")).alias("spread"),
-        F.avg(F.when(F.col("hi") <= 2, F.col("price"))).alias("top2"),
-        F.avg(F.when(F.col("lo") <= 2, F.col("price"))).alias("bottom2"),
-        F.sum((F.col("price") < 0).cast("int")).alias("negative_hours"),
-        F.first("license_info", ignorenulls=True).alias("license_info"),
+if table_exists("silver_prices"):
+    hourly = (
+        read_table("silver_prices")
+        .withColumn("local", F.from_utc_timestamp("ts", TIMEZONE))
+        .groupBy("zone", "country", F.date_trunc("hour", "local").alias("hour"))
+        .agg(F.avg("price_eur_mwh").alias("price"), F.first("license_info", ignorenulls=True).alias("license_info"))
+        .withColumn("day", F.to_date("hour"))
     )
-    .where(F.col("hours") >= 20)  # skip days with gaps
-    .withColumn("battery_margin", 2 * EFFICIENCY * F.col("top2") - 2 * F.col("bottom2"))
-)
-spreads = (
-    daily.groupBy("zone", "country", F.date_format("day", "yyyy-MM").alias("month"))
-    .agg(
-        F.count("*").alias("days"),
-        F.round(F.avg("avg_price"), 1).alias("avg_price_eur_mwh"),
-        F.round(F.avg("spread"), 1).alias("avg_daily_spread_eur_mwh"),
-        F.round(F.avg(F.col("top2") - F.col("bottom2")), 1).alias("avg_spread_2h_eur_mwh"),
-        F.sum("negative_hours").alias("negative_hours"),
-        F.round(F.sum(F.greatest(F.col("battery_margin"), F.lit(0.0))), 0).alias("battery_2h_eur_per_mw"),
-        F.first("license_info", ignorenulls=True).alias("license_info"),
+    by_day = Window.partitionBy("zone", "day")
+    daily = (
+        hourly.withColumn("hi", F.row_number().over(by_day.orderBy(F.desc("price"))))
+        .withColumn("lo", F.row_number().over(by_day.orderBy("price")))
+        .groupBy("zone", "country", "day")
+        .agg(
+            F.count("*").alias("hours"),
+            F.avg("price").alias("avg_price"),
+            (F.max("price") - F.min("price")).alias("spread"),
+            F.avg(F.when(F.col("hi") <= 2, F.col("price"))).alias("top2"),
+            F.avg(F.when(F.col("lo") <= 2, F.col("price"))).alias("bottom2"),
+            F.sum((F.col("price") < 0).cast("int")).alias("negative_hours"),
+            F.first("license_info", ignorenulls=True).alias("license_info"),
+        )
+        .where(F.col("hours") >= 20)  # skip days with gaps
+        .withColumn("battery_margin", 2 * EFFICIENCY * F.col("top2") - 2 * F.col("bottom2"))
     )
-)
-write_table(spreads, "gold_price_spreads")
-spreads.orderBy("zone", "month").show(200, False)
+    spreads = (
+        daily.groupBy("zone", "country", F.date_format("day", "yyyy-MM").alias("month"))
+        .agg(
+            F.count("*").alias("days"),
+            F.round(F.avg("avg_price"), 1).alias("avg_price_eur_mwh"),
+            F.round(F.avg("spread"), 1).alias("avg_daily_spread_eur_mwh"),
+            F.round(F.avg(F.col("top2") - F.col("bottom2")), 1).alias("avg_spread_2h_eur_mwh"),
+            F.sum("negative_hours").alias("negative_hours"),
+            F.round(F.sum(F.greatest(F.col("battery_margin"), F.lit(0.0))), 0).alias("battery_2h_eur_per_mw"),
+            F.first("license_info", ignorenulls=True).alias("license_info"),
+        )
+    )
+    write_table(spreads, "gold_price_spreads")
+    spreads.orderBy("zone", "month").show(200, False)
+else:
+    print("silver_prices missing (09 failed), gold_price_spreads skipped")
 
 # COMMAND ----------
 
@@ -259,29 +267,32 @@ spreads.orderBy("zone", "month").show(200, False)
 
 export_dir = f"{FILES}/exports"
 os.makedirs(export_dir, exist_ok=True)
-for t in ["gold_region_context", "gold_price_spreads"]:
+for t in [t for t in ["gold_region_context", "gold_price_spreads"] if table_exists(t)]:
     rows = [r.asDict() for r in read_table(t).collect()]
     with open(f"{export_dir}/{t}.json", "w", encoding="utf-8") as f:
         json.dump(rows, f, ensure_ascii=False, default=str)
     print(f"{export_dir}/{t}.json: {len(rows)} rows")
 # Points for the 3D map: substations from 110 kV and protected sites (centre points only).
 points = {
-    "substations.json": read_table("silver_substations").where("max_voltage_kv >= 110 AND lat IS NOT NULL")
+    "substations.json": None if not table_exists("silver_substations") else read_table("silver_substations").where("max_voltage_kv >= 110 AND lat IS NOT NULL")
         .select("country", F.round("lon", 4).alias("lon"), F.round("lat", 4).alias("lat"), "max_voltage_kv", "name", "operator"),
-    "natura_sites.json": read_table("silver_natura2000_sites").where("lat IS NOT NULL")
+    "natura_sites.json": None if not table_exists("silver_natura2000_sites") else read_table("silver_natura2000_sites").where("lat IS NOT NULL")
         .select("country", "site_code", "site_name", "site_type", F.round("lon", 4).alias("lon"), F.round("lat", 4).alias("lat"), "land_area_ha"),
 }
 for name, df in points.items():
+    if df is None:
+        continue
     rows = [r.asDict() for r in df.collect()]
     with open(f"{export_dir}/{name}", "w", encoding="utf-8") as f:
         json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
     print(f"{export_dir}/{name}: {len(rows)} points")
 # Region outlines for the map, simplified enough for a web page (GISCO 1:20 Million).
-geo = {"type": "FeatureCollection", "features": [
-    {"type": "Feature", "properties": {"region_key": r["region_key"], "country": r["country"], "name": r["region_name"]},
-     "geometry": json.loads(r["geometry_json"])}
-    for r in read_table("silver_regions").collect()
-]}
-with open(f"{export_dir}/regions.geojson", "w", encoding="utf-8") as f:
-    json.dump(geo, f, ensure_ascii=False)
-print(f"{export_dir}/regions.geojson: {len(geo['features'])} regions")
+if table_exists("silver_regions"):
+    geo = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"region_key": r["region_key"], "country": r["country"], "name": r["region_name"]},
+         "geometry": json.loads(r["geometry_json"])}
+        for r in read_table("silver_regions").collect()
+    ]}
+    with open(f"{export_dir}/regions.geojson", "w", encoding="utf-8") as f:
+        json.dump(geo, f, ensure_ascii=False)
+    print(f"{export_dir}/regions.geojson: {len(geo['features'])} regions")
